@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 — Luma console layout
+
+- Keep the KVM heading below Luma's navigation when entering the console view or closing the last session tab.
+- Let the Intel AMT console status line wrap at narrow widths so its text stays readable.
+- Test the empty console, a dropped connection and closing the last tab at 120% interface scale.
+
 ## 0.3.1 — media boot and KVM reconnection fixes
 
 - Correct AMT image capacities, optical probes, response lengths and next-boot activation.

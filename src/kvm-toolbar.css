@@ -5,3 +5,5 @@
 .amt-panel .console-controls select {width:158px;max-width:100%;min-height:32px;padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text);font-size:11px}
 .amt-panel .console-controls .quality-select {width:128px}
 .amt-panel .compact-toolbar button {min-height:32px;white-space:nowrap}
+.amt-panel .kvm-footer {flex:none;flex-wrap:wrap;gap:6px 16px;color:var(--muted)}
+.amt-panel .kvm-footer-details {min-width:0;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px;text-align:right}

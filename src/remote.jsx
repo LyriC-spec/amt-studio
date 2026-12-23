@@ -127,6 +127,14 @@ export function Kvm({ session, active, onClose }) {
     {keyboardHint&&<div className="kvm-input-hint" role="status">{keyboardHint}</div>}<div className={`kvm-surface ${inputAllowed ? 'input-ready' : ''}`}>
       <canvas ref={canvas} tabIndex={inputAllowed ? 0 : -1} aria-label={`Remote-Bildschirm ${session.device.name}`} width={1280} height={720} style={{ visibility: status === 'connected' ? 'visible' : 'hidden' }} onKeyDown={e => onKey(e, true)} onKeyUp={e => onKey(e, false)} onPointerDown={onPointer} onPointerUp={onPointer} onPointerMove={onPointer} onPointerCancel={releaseInput} onContextMenu={e => e.preventDefault()} onFocus={() => setFocused(true)} onBlur={releaseInput} onWheel={e => { if (!inputAllowed) return; const { x, y } = pointer.current; controller.current.sendBytes(pointerPacket(x, y, e.deltaY < 0 ? 8 : 16)); controller.current.sendBytes(pointerPacket(x, y, 0)); }} />
       {status !== 'connected' && <div className="kvm-overlay"><Monitor size={38} /><h2>{labels[status]}</h2><p>{error || (status === 'closed' ? 'Du kannst die Verbindung erneut öffnen.' : 'Authentifizierung und Bildübertragung über Intel AMT.')}</p>{['error','closed'].includes(status) && <button className="button primary" onClick={() => setGeneration(g => g + 1)}><RefreshCw size={16} />Erneut verbinden</button>}</div>}
-    </div><div className="kvm-footer"><span><LockKeyhole size={13} />TLS · AMT Redirection</span><span>{size ? `${size.width} × ${size.height}` : 'Auflösung wird ermittelt'}<i />{(received / 1024).toFixed(0)} KB empfangen<i />{inputEnabled ? focused ? 'Tastatur am Remote-Gerät' : 'Zum Steuern ins Bild klicken' : 'Eingabe gesperrt · Nur ansehen'}</span></div>
+    </div>
+    <div className="kvm-footer">
+      <span><LockKeyhole size={13} />TLS · AMT Redirection</span>
+      <span className="kvm-footer-details">
+        <span>{size ? `${size.width} × ${size.height}` : 'Auflösung wird ermittelt'}</span>
+        <span>{(received / 1024).toFixed(0)} KB empfangen</span>
+        <span>{inputEnabled ? focused ? 'Tastatur am Remote-Gerät' : 'Zum Steuern ins Bild klicken' : 'Eingabe gesperrt · Nur ansehen'}</span>
+      </span>
+    </div>
   </section>;
 }

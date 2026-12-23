@@ -52,6 +52,44 @@ const root=path.join(__dirname,'..'),directory=fs.mkdtempSync(path.join(os.tmpdi
   await page.getByRole('button',{name:'Verbindung trennen',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>window.consoleTest.completedStarts)).toBe(4);
   await expect.poll(()=>page.evaluate(()=>window.consoleTest.activeKvm())).toBe(0);
+
+  await page.evaluate(()=>{
+    localStorage.setItem('amt-design','luma');
+    localStorage.setItem('amt-interface-scale','120');
+  });
+  await page.setViewportSize({width:1280,height:720});
+  await page.reload();
+  const openKvm=page.getByRole('button',{name:'KVM mit Console Test verbinden',exact:true});
+  await openKvm.waitFor();
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  assert.ok(await page.evaluate(()=>scrollY>0),'device page can be scrolled behind the Luma navigation');
+  await page.locator('nav').getByRole('button',{name:/^KVM & SOL/}).click();
+  const headingBelowNavigation=()=>page.evaluate(()=>{
+    const heading=document.querySelector('.session-heading h1').getBoundingClientRect();
+    const nav=document.querySelector('.sidebar').getBoundingClientRect();
+    return heading.height>0&&heading.top>=nav.bottom&&heading.bottom<=innerHeight;
+  });
+  await expect.poll(headingBelowNavigation).toBe(true);
+
+  await page.locator('nav').getByRole('button',{name:/^Geräte/}).click();
+  await openKvm.click();
+  await expect(page.locator('.kvm-status-text')).toHaveText('Verbunden');
+  await page.setViewportSize({width:390,height:740});
+  await page.evaluate(()=>window.consoleTest.failKvm());
+  await expect(page.getByRole('button',{name:'Erneut verbinden',exact:true})).toBeVisible();
+  assert.ok(await page.locator('.amt-panel').evaluate(panel=>{
+    const bounds=panel.getBoundingClientRect();
+    const details=[...panel.querySelectorAll('.kvm-footer-details > span')];
+    return details.length===3&&details.every(item=>{
+      const rect=item.getBoundingClientRect();
+      return rect.width>0&&rect.right<=bounds.right&&rect.bottom<=bounds.bottom;
+    });
+  }),'all AMT status text fits in the panel after the connection drops');
+
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  await page.getByRole('button',{name:'Sitzung Console Test schließen',exact:true}).press('Enter');
+  await expect(page.getByRole('heading',{name:'Ein Klick bis zur Konsole.'})).toBeVisible();
+  await expect.poll(headingBelowNavigation).toBe(true);
   assert.deepEqual(errors,[]);
   const report={ok:true,emulatedTransport:true,viewOnlyBlocksInput:true,enableFocusesCanvas:true,germanKeyPackets:true,blurReleasesKeys:true,solSendReceive:true,solSurvivesNavigation:true,solCloseStopsSession:true,reconnectWaitsForStop:true,colorChangeWaitsForStop:true,lateStartCleanedUp:true,layouts:3,errors};fs.writeFileSync(path.join(root,'artifacts/consoles-browser-check.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
  }catch(error){await page.screenshot({path:path.join(root,'artifacts/consoles-ui-failure.png'),fullPage:true});console.error(error.message);process.exitCode=1}
