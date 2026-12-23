@@ -84,6 +84,12 @@
 [data-design=luma] .work-card,[data-design=luma] .settings-card{border:0;border-radius:32px;background:var(--surface)}
 [data-design=luma] .work-card input:not([type=checkbox]):not([type=color]),[data-design=luma] .work-card select{border-radius:25px;padding-left:16px}
 [data-design=luma] .work-row{padding:19px 5px}
+[data-design=luma] .session-page{height:auto;min-height:max(600px,calc(100vh / var(--ui-scale, 1) - 106px))}
+[data-design=luma] .session-page:has(.session-empty){min-height:0}
+[data-design=luma] .session-empty{min-height:0;padding:24px 0}
+[data-design=luma] .session-heading{flex-wrap:wrap;gap:12px}
+[data-design=luma] .session-hint{margin-left:auto;max-width:100%;color:var(--text)}
+[data-design=luma] .session-hint svg{flex-shrink:0}
 
 @media(min-width:851px){
  [data-design=luma] .app-shell>.sidebar{position:sticky;inset:14px 24px auto;width:calc(100% - 48px);height:auto;min-height:112px;margin:14px 24px 0;padding:16px 24px 10px;display:grid;grid-template-columns:240px 1fr 95px;grid-template-rows:42px 42px;gap:9px 12px;z-index:30;background:var(--surface);border:1px solid var(--border);border-radius:26px;box-shadow:var(--shadow);overflow:visible}
