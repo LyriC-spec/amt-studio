@@ -1,3 +1,4 @@
+import {usePreferences} from './preferences.jsx';
 import {LanguageSelect,useLanguage} from './language.jsx';
 import {message,t} from './i18n.mjs';
 import { version } from '../package.json';
@@ -10,11 +11,31 @@ export function BrowserGate({children}){
  useLanguage();
  const [state,setState]=useState(isBrowser?'loading':'ready'),[setup,setSetup]=useState(false),[error,setError]=useState(''),[connectionError,setConnectionError]=useState(false),[busy,setBusy]=useState(false),[fields,setFields]=useState({username:'',password:'',token:''});
  const {mode,setMode,design}=useAppearance(),selected=designs.find(d=>d.id===design);
+ const {autoReconnect}=usePreferences();
+ const [recovering,setRecovering]=useState(false);
+ const recoveringRef=useRef(false);
+ async function reconnect(){
+   if(recoveringRef.current)return;
+   recoveringRef.current=true;setRecovering(true);
+   try{if(await browserSession.recover())setConnectionError(false)}
+   finally{recoveringRef.current=false;setRecovering(false)}
+ }
+ useEffect(()=>{
+   if(!connectionError||!autoReconnect||state!=='ready')return;
+   let stopped=false,timer,attempt=0;
+   const delays=[2000,5000,10000];
+   function schedule(){
+     if(stopped||attempt===delays.length)return;
+     timer=setTimeout(()=>{if(!stopped)void reconnect().catch(schedule)},delays[attempt++]);
+   }
+   schedule();
+   return ()=>{stopped=true;clearTimeout(timer)};
+ },[autoReconnect,connectionError,state]);
  async function restore(){setError('');try{const result=await browserSession.restore();setSetup(result.setupRequired||false);setState(result.authenticated?'ready':'login');setConnectionError(false)}catch(error){setError(error.message);setState('login')}}
  useEffect(()=>{if(isBrowser)void restore()},[]);
  useEffect(()=>window.amt?.onKvm(event=>{if(event.type==='authenticationLost'){setFields(f=>({...f,password:'',token:''}));setState('login');setConnectionError(false)}if(event.type==='teamDisconnected')setConnectionError(true)}),[]);
  async function submit(e){e.preventDefault();setBusy(true);setError('');try{await browserSession.login({...fields,setup});setFields({...fields,password:'',token:''});setSetup(false);setState('ready');setConnectionError(false)}catch(error){setError(error.message)}finally{setBusy(false)}}
- if(state==='ready')return <>{connectionError&&isBrowser&&<div className="connection-banner" role="status"><span>{t("Die Live-Verbindung ist unterbrochen. Offene Umleitungen wurden beendet.")}</span><button onClick={restore}>{t("Neu verbinden")}</button></div>}{children}</>;
+ if(state==='ready')return <>{connectionError&&isBrowser&&<div className="connection-banner" role="status"><span>{t("Die Live-Verbindung ist unterbrochen. Offene Umleitungen wurden beendet.")}</span><button disabled={recovering} onClick={()=>void reconnect().catch(()=>{})}>{t("Neu verbinden")}</button></div>}{children}</>;
  return <div className="login-shell"><div className="login-top"><a href="/" className="brand"><div className="brand-mark"><Command size={23}/></div><span>amt<span className="brand-light">studio</span><small>YOUR HARDWARE. YOUR SPACE.</small></span></a><div className="login-tools"><LanguageSelect/><AppearanceButton/><button className="icon-button" aria-label={mode==='dark'?t("Hellen Modus aktivieren"):t("Dunklen Modus aktivieren")} onClick={()=>setMode(mode==='dark'?'light':'dark')}>{mode==='dark'?<Sun size={19}/>:<Moon size={19}/>}</button><span className="login-version">WEB EDITION / {version}</span></div></div><main className="login-main"><section className="login-story"><div className="login-kicker"><span/>INTEL AMT · SELF HOSTED</div><h1>{t("Deine Systeme.")}<br/><em>{t("Dein Freiraum.")}</em></h1><p>{t("Ein ruhiger Ort für deine Infrastruktur.")}<br/>{t("Verbinde dich, kümmere dich – und behalte den Überblick.")}</p><div className="ambient-art" aria-hidden="true"><div className="ambient-ring ring-one"/><div className="ambient-ring ring-two"/><div className="ambient-core"><div className="core-slot"/><div className="core-slot"/><div className="core-slot"/><span/><small>AMT</small></div><div className="art-caption"><i/>READY WHEN YOU ARE</div><div className="art-coordinate">{selected.number} / {selected.name.toUpperCase()}</div></div><div className="login-capabilities"><span><Server size={16}/>{t("Im eigenen Netzwerk")}</span><span><ShieldCheck size={16}/>{t("Verschlüsselt verbunden")}</span></div></section><section className="login-card"><span className="login-card-icon"><LockKeyhole size={22}/></span><span className="eyebrow">{setup?t("DEIN WORKSPACE BEGINNT HIER"):t("WILLKOMMEN ZURÜCK")}</span><h2>{setup?t("Einrichten. Ankommen."):t("Schön, dich zu sehen.")}</h2><p>{setup?t("Lege den ersten Administrator für deinen AMT-Workspace an."):t("Melde dich an, um deine Geräte und dein Team zu verwalten.")}</p>{state==='loading'?<div className="login-loading"><LoaderCircle className="spin"/>{t("Workspace wird geladen …")}</div>:<form onSubmit={submit}>{setup&&<label>{t("Einrichtungsschlüssel")}<input type="password" autoComplete="off" required value={fields.token} onChange={e=>setFields({...fields,token:e.target.value})}/><small className="setup-help">{t("Den einmaligen Schlüssel findest du in der Datei setup-token.txt im Datenverzeichnis des Containers.")}</small></label>}<label>{t("Benutzername")}<input required autoComplete="username" autoFocus value={fields.username} onChange={e=>setFields({...fields,username:e.target.value})} placeholder={t("Dein Benutzername")}/></label><label>{t("Kennwort")}<input type="password" required minLength={12} maxLength={256} autoComplete={setup?'new-password':'current-password'} value={fields.password} onChange={e=>setFields({...fields,password:e.target.value})} placeholder={setup?t("Mindestens 12 Zeichen"):t("Dein Kennwort")}/></label>{error&&<div className="inline-error" role="alert">{message(error)}</div>}<button className="button primary login-submit" disabled={busy}>{busy?<><LoaderCircle className="spin" size={18}/>{t("Verbinden …")}</>:<>{setup?t("Workspace einrichten"):t("Workspace öffnen")}<ArrowRight size={19}/></>}</button></form>}<div className="login-card-footer"><LockKeyhole size={13}/><span>{t("Deine Geräte bleiben auf deinem Server.")}</span></div></section></main><footer className="login-bottom"><span>{t("AMT Studio · Dein Netzwerk, von überall im Blick.")}</span><span>{selected.name}<i/> {mode==='dark'?t("Dunkel"):t("Hell")}<ArrowUpRight size={14}/></span></footer></div>
 }
 export function BrowserAccount({user}){return <section className="work-card browser-account"><div className="card-title"><Server size={22}/><h2>{t("Dein gemeinsamer Workspace")}</h2><span className="pill">Docker · Web</span></div><p className="server-address">{location.origin}</p><p>{t("Angemeldet als ")}<strong>{user?.displayName||user?.username}</strong>{t(". Geräte, Gruppen und Medien werden auf diesem Server verwaltet.")}</p><div className="work-divider"/><div className="account-facts"><span>{t("Verbindung")}<strong>{location.protocol==='https:'?t("HTTPS · verschlüsselt"):t("Lokaler Entwicklungstest")}</strong></span><span>{t("Serverrolle")}<strong>{user?.role==='admin'?'Administrator':t("Mitglied")}</strong></span><span>{t("Zugriff")}<strong>{t("Browser · ohne Installation")}</strong></span></div><button className="button" onClick={()=>browserSession.logout()}>{t("Abmelden")}</button></section>}

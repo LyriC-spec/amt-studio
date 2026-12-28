@@ -1,6 +1,7 @@
 import {t} from './i18n.mjs';
-import React, { useEffect, useRef, useState } from 'react';
-import { ScanLine } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {readPreference,writePreference} from "./personal.mjs";
+import { Activity,ScanLine } from 'lucide-react';
 
 export function PictureSize({ value, onChange, disabled }) {
   return <label className="picture-size" title={t("Größe des KVM-Bildes. Die Geräteauflösung bleibt gleich.")}>
@@ -15,20 +16,39 @@ export function PictureSize({ value, onChange, disabled }) {
   </label>;
 }
 
-export function usePictureSize(size) {
+export function usePictureSize(size,key,overview=false) {
   const viewport = useRef(null);
-  const [mode, setMode] = useState('fit');
-  const [available, setAvailable] = useState(null);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      if (width > 0 && height > 0) setAvailable({ width, height });
+  const initial=useRef(null);
+  if(!initial.current)initial.current=readPreference(key);
+  const [savedMode,setMode]=useState(()=>['100','125','150','200'].includes(initial.current.mode)?initial.current.mode:'fit');
+  const mode=overview?'fit':savedMode;
+  const [available,setAvailable]=useState(null);
+  const position=useRef(initial.current);
+  useEffect(()=>{
+    const observer=new ResizeObserver(([entry])=>{
+      const {width,height}=entry.contentRect;
+      if(width>0&&height>0)setAvailable({width,height});
     });
     observer.observe(viewport.current);
-    return () => observer.disconnect();
-  }, []);
-  function changeMode(value) {
-    viewport.current?.scrollTo(0, 0);
+    return ()=>observer.disconnect();
+  },[]);
+  useLayoutEffect(()=>{
+    const el=viewport.current;
+    if(!size||!el||!el.clientWidth)return;
+    if(mode==='fit'){el.scrollTo(0,0);return}
+    const {x,y}=position.current;
+    el.scrollTo(Number(x)||0,Number(y)||0);
+    const remember=()=>{
+      if(!el.clientWidth)return;
+      position.current={mode,x:el.scrollLeft,y:el.scrollTop};
+      writePreference(key,position.current);
+    };
+    el.addEventListener('scroll',remember);
+    return ()=>el.removeEventListener('scroll',remember);
+  },[key,mode,size?.width,size?.height,available]);
+  function changeMode(value){
+    position.current={mode:value,x:0,y:0};
+    writePreference(key,position.current);
     setMode(value);
   }
   let style;
@@ -45,4 +65,21 @@ export function usePictureSize(size) {
     }
   }
   return { viewport, mode, changeMode, style };
+}
+
+export function Diagnostics({device,protocol,status,size,bytes,code,reduction,depth,version}){
+  const [open,setOpen]=useState(false);
+  return <>
+    <button className="diagnostic-toggle" title={t('KVM-Diagnose')} aria-label={t('KVM-Diagnose')} aria-expanded={open} onClick={()=>setOpen(!open)}><Activity size={16}/></button>
+    {open&&<div className="kvm-diagnostics">
+      <strong>{t('KVM-Diagnose')}</strong>
+      <span>{device.host} · {protocol==='kvm'?'AMT / TLS · '+(device.redirectionPort||16995):'JetKVM / WebRTC '+version}</span>
+      <span>{size?size.width+' × '+size.height:t('Noch kein Bildsignal')}{depth?' · '+depth+' Bit':''}</span>
+      {bytes!=null&&<span>{Math.round(bytes/1024)} KiB</span>}
+      {reduction&&<span>{reduction}</span>}
+      {reduction===t('Pixelreduktion unbekannt')&&status==='connected'&&
+        <span>{t('Kein Messwert von AMT. Der Zoom verändert nur die Anzeige im Browser.')}</span>}
+      <span>{code|| (status==='connected'?t('Verbunden'):t('Keine aktive Bildverbindung'))}</span>
+    </div>}
+  </>;
 }

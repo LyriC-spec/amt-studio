@@ -25,7 +25,7 @@ class Redirection extends EventEmitter {
       if (this.closed) { this.socket.destroy(); return; }
       this.socket.on('data', data => { try { this.feed(data); } catch (error) { this.fail(error); } });
       this.socket.on('error', error => this.fail(error));
-      this.socket.on('close', () => this.close());
+      this.socket.on('close', () => this.close('DISCONNECTED'));
       this.timer = setTimeout(() => this.fail(new Error('Zeitüberschreitung bei der KVM-Anmeldung. Prüfe, ob eine Zustimmung am Gerät erforderlich ist.')), 20000);
       this.write(Buffer.concat([Buffer.from([0x10, this.protocol === 'kvm' ? 1 : 0, 0, 0]), Buffer.from({kvm:'KVMR',sol:'SOL ',media:'IDER'}[this.protocol])]));
     } catch (error) { this.fail(error); }
@@ -104,9 +104,9 @@ class Redirection extends EventEmitter {
     }
   }
   fail(error) { if (this.closed) return; this.emit('failure', error); this.close(); }
-  close() {
+  close(reason) {
     if (this.closed) return;
-    this.closed = true; this.password = undefined; clearTimeout(this.timer); clearInterval(this.keepAlive); this.socket?.destroy(); this.buffer = Buffer.alloc(0); this.emit('closed');
+    this.closed = true; this.password = undefined; clearTimeout(this.timer); clearInterval(this.keepAlive); this.socket?.destroy(); this.buffer = Buffer.alloc(0); this.emit('closed',reason);
   }
 }
 module.exports = { Redirection, field, authPacket };

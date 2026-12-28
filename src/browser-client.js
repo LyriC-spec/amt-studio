@@ -2,7 +2,7 @@
 const listeners = new Set();
 let csrf = '', socket, currentUser, confirmHandler, uploadRequest;
 const clientId = crypto.randomUUID();
-const emit = event => listeners.forEach(listener => listener(event));
+export const emit = event => listeners.forEach(listener => listener(event));
 const headers = () => ({ 'X-AMT-Browser': '1', 'X-AMT-Client': clientId, ...(csrf ? { 'X-AMT-CSRF': csrf } : {}) });
 const cancelled = () => ({ ok: true, data: { cancelled: true } });
 export const isBrowser = !window.amt && /^https?:$/.test(location.protocol);
@@ -36,17 +36,18 @@ function connectEvents() {
   return new Promise((resolve, reject) => {
     if (socket) { socket.onclose = null; socket.close(); }
     const url = new URL('/api/events', location.href); url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; url.searchParams.set('client', clientId);
+    let ready=false;
     const ws = socket = new WebSocket(url);
     const timeout = setTimeout(() => { ws.close(); reject(new Error('Die Verbindung für Live-Sitzungen antwortet nicht.')); }, 12000);
     ws.onmessage = ({ data }) => {
       try {
         const event = JSON.parse(data);
-        if (event.type === 'connected') { clearTimeout(timeout); resolve(); return; }
+        if (event.type === 'connected') { ready=true; clearTimeout(timeout); resolve(); return; }
         if (event.data) event.data = Uint8Array.from(atob(event.data), c => c.charCodeAt(0));
         emit(event);
       } catch { ws.close(); }
     };
-    ws.onclose = () => { clearTimeout(timeout); reject(new Error('Die Live-Verbindung wurde getrennt.')); emit({ type: 'teamDisconnected' }); };
+    ws.onclose = () => {if(socket!==ws)return; clearTimeout(timeout); reject(new Error('Die Live-Verbindung wurde getrennt.')); if(ready)emit({ type: 'teamDisconnected' }); };
     ws.onerror = () => { clearTimeout(timeout); reject(new Error('Die Live-Verbindung konnte nicht aufgebaut werden.')); };
   });
 }
@@ -98,6 +99,21 @@ async function action(name, payload = {}) {
   return raw(name, payload);
 }
 export const browserSession = {
+  async recover(){
+    const previous=currentUser;
+    const result=await request('/api/session',null,'GET');
+    if(!result.ok)throw Error(result.error);
+    if(!previous||!result.data.authenticated||result.data.user.id!==previous.id){
+      emit({type:'authenticationLost'});
+      return false;
+    }
+    if(currentUser!==previous)return false;
+    csrf=result.data.csrf;
+    await connectEvents();
+    if(currentUser!==previous)return false;
+    emit({type:'teamRestored'});
+    return true;
+  },
   async restore() {
     const result = await request('/api/session', null, 'GET');
     if (!result.ok) throw new Error(result.error);

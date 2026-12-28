@@ -5,7 +5,7 @@ const {uploadJetMedia}=require('./jetkvm-upload.cjs');
 const {createUpdateCheck}=require('./update-check.cjs');
 const {version}=require('../package.json');
 const {friendlyError}=require('../electron/security.cjs');
-const ACTIONS=new Set(['list','save','remove','inspect','details','certificate','trust','power','boot','redirectionSettings','groupsList','groupsSave','groupsRemove','groupsAssign','audit','mediaList','mediaRemove','usersList','usersSave','usersRemove','changePassword','startJetKvm','startKvm','startSol','startMedia','stopKvm','stopSession','sessionsList','consoleSessions','consoleSessionStop']);
+const ACTIONS=new Set(['list','saveNote','save','remove','inspect','details','certificate','trust','power','boot','redirectionSettings','groupsList','groupsSave','groupsRemove','groupsAssign','audit','mediaList','mediaRemove','usersList','usersSave','usersRemove','changePassword','startJetKvm','startKvm','startSol','startMedia','stopKvm','stopSession','sessionsList','consoleSessions','consoleSessionStop']);
 async function json(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1048576)throw new Error('Anfrage zu groß.');chunks.push(chunk)}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}')}
 function createServer({directory,cert,key,host='127.0.0.1',publicOrigin,staticDirectory=path.join(__dirname,'../dist'),updateCheck=createUpdateCheck()}={}){
   if(!directory)throw new Error('Datenverzeichnis fehlt.');if(!cert&&!['127.0.0.1','::1'].includes(host))throw new Error('Ein im Netzwerk erreichbarer Server benötigt TLS-Zertifikat und Schlüssel.');

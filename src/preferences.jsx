@@ -7,13 +7,15 @@ export const keyboardOptions=[['de','Deutsch · QWERTZ'],['us','Englisch · US']
 const Preferences=createContext(null);
 function read(key,options,fallback){try{const value=localStorage.getItem(key);return options.find(([id])=>String(id)===value)?.[0]??fallback}catch{return fallback}}
 export function PreferencesProvider({children}){
+ const [autoReconnect,setAutoReconnect]=useState(()=>read('amt-retry',[['off'],['on']],'on')==='on');
+ useEffect(()=>{localStorage.setItem('amt-retry',autoReconnect?'on':'off')},[autoReconnect]);
  const [interfaceScale,setInterfaceScale]=useState(()=>read('amt-interface-scale',scaleOptions,120));
  const [refreshSeconds,setRefreshSeconds]=useState(()=>read('amt-refresh-seconds',refreshOptions,60));
  const [keyboardLayout,setKeyboardLayout]=useState(()=>read('amt-keyboard-layout',keyboardOptions,'de'));
  useEffect(()=>{localStorage.setItem('amt-refresh-seconds',String(refreshSeconds))},[refreshSeconds]);
  useEffect(()=>{localStorage.setItem('amt-keyboard-layout',keyboardLayout)},[keyboardLayout]);
  useLayoutEffect(()=>{applyInterfaceScale(interfaceScale);localStorage.setItem('amt-interface-scale',String(interfaceScale))},[interfaceScale]);
- return <Preferences.Provider value={{refreshSeconds,setRefreshSeconds,keyboardLayout,setKeyboardLayout,interfaceScale,setInterfaceScale}}>{children}</Preferences.Provider>
+ return <Preferences.Provider value={{autoReconnect,setAutoReconnect,refreshSeconds,setRefreshSeconds,keyboardLayout,setKeyboardLayout,interfaceScale,setInterfaceScale}}>{children}</Preferences.Provider>
 }
 export const usePreferences=()=>useContext(Preferences);
 export function DisplaySettings(){const {interfaceScale,setInterfaceScale}=usePreferences();return <section className="settings-card connection-preferences display-preferences"><h2>{t("Größe der Oberfläche")}</h2><label>{t("Darstellungsgröße")}<select aria-label={t("Darstellungsgröße")} value={interfaceScale} onChange={e=>setInterfaceScale(Number(e.target.value))}>{scaleOptions.map(([value,label])=><option key={value} value={value}>{t(label)}{value===120?t(" · Empfohlen"):''}</option>)}</select></label><p>{t("Vergrößert Schrift, Schaltflächen und Abstände in der gesamten Anwendung. Deine Auswahl gilt sofort und bleibt in diesem Browser gespeichert.")}</p><button className="button" onClick={()=>setInterfaceScale(100)} disabled={interfaceScale===100}>{t("Auf 100 % zurücksetzen")}</button><p>{t("Für einen direkten Vergleich stelle den Zoom deines Browsers auf 100 %.")}</p></section>}

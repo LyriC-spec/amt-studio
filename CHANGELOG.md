@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4 — Multi-view, connection recovery and dashboard
+
+- Open **Dashboard** for current checks, failures, groups, favorites and the number of open console tabs. Unchecked devices are shown separately.
+- Open a KVM session and select **2× KVM** or **4× KVM**. Add devices using the selector. Select a screen header for single view. Multi-view disables input and fits each picture.
+- After an unexpected network drop, a previously connected console can retry after 2, 5 and 10 seconds. Disable this in Settings. Input stays off. Manual stops, occupied consoles and authentication or certificate errors do not trigger retries. SOL and media sessions are not resumed.
+- Zoom, scroll position and AMT color depth are saved per device and user in this browser. Starred devices appear first.
+- Users with management rights can edit a shared note in device details. Anyone with access to the device can read it. Never store secrets there.
+- **KVM diagnostics** shows the connection type, resolution and available stream details. AMT Studio repeats the pixel reduction query if needed. Unknown means the device did not provide a usable value.
+
 ## 0.3.3 — English and German interface, KVM picture sizing
 
 - Switch between English and German on the sign-in screen or under Settings.
