@@ -67,7 +67,7 @@ class JetSession extends EventEmitter {
       this.socket=new WebSocket(url,options);
       this.socket.on('message',bytes=>{if(this.closed)return;try{this.valid();if(bytes.toString()==='pong')return;const signal=JSON.parse(bytes.toString());if(['device-metadata','answer','new-ice-candidate','other-session-connected'].includes(signal.type))this.emit('signal',signal)}catch(e){this.fail(e)}});
       this.socket.on('error',()=>this.fail(new Error('JetKVM-Signalisierung fehlgeschlagen. Bitte Firmware und Anmeldung prüfen.')));
-      this.socket.on('close',()=>this.close());
+      this.socket.on('close',()=>this.close('DISCONNECTED'));
       this.timer=setInterval(()=>{try{this.valid();if(this.socket.readyState===WebSocket.OPEN)this.socket.send('ping')}catch(e){this.fail(e)}},10000);
     }catch(e){this.fail(e)}
   }
@@ -80,6 +80,6 @@ class JetSession extends EventEmitter {
     this.valid();if(this.socket.bufferedAmount>512*1024)throw new Error('JetKVM-Verbindung zu langsam.');this.socket.send(JSON.stringify({type:signal.type,data:signal.data}));
   }
   fail(error){if(this.closed)return;this.emit('failure',error);this.close()}
-  close(){if(this.closed)return;this.closed=true;clearInterval(this.timer);this.socket?.terminate();this.emit('closed')}
+  close(reason){if(this.closed)return;this.closed=true;clearInterval(this.timer);this.socket?.terminate();this.emit('closed',reason)}
 }
 module.exports={JetClient,JetSession};

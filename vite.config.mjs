@@ -10,4 +10,4 @@ const safeToolkitTables = {
     return { code: code.replaceAll('eval(lenfix_def)', parse('lenfix_def')).replaceAll('eval(distfix_def)', parse('distfix_def')), map: null };
   }
 };
-export default defineConfig({ base: './', plugins: [safeToolkitTables, react()], build: { sourcemap: false } });
+export default defineConfig({ base: './', plugins: [safeToolkitTables, react()], build: { assetsInlineLimit: 0, sourcemap: false } });

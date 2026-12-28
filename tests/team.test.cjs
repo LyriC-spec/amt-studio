@@ -50,3 +50,40 @@ test('Viewer RFB parser permits fragmented frame requests but rejects injected i
 test('Team client forbids plaintext remote endpoints and embedded credentials',()=>{for(const address of ['http://192.0.2.5:9443','http://localhost:9443','https://user:password@example.com','https://example.com/path'])assert.throws(()=>endpoint(address));assert.equal(endpoint('http://127.0.0.1:9443').port,'9443')});
 test('Two team clients share groups; group permissions and session revocation are enforced by server',async t=>{const service=createServer({directory:temp(t)});const address=await service.listen(0),url=`http://127.0.0.1:${address.port}`,admin=new TeamClient(url,null,()=>{}),viewer=new TeamClient(url,null,()=>{});t.after(async()=>{await admin.logout();await viewer.logout();await service.close()});await admin.setup(fs.readFileSync(service.identity.setupFile,'utf8'),'admin',password);await admin.login('admin',password);const group=await admin.action('groupsSave',{name:'Shared'}),hidden=await admin.action('groupsSave',{name:'Hidden'});for(const g of [group,hidden])await admin.action('save',{name:g.name,host:'127.0.0.1',username:'admin',groupId:g.id,password,remember:true});const account=await admin.action('usersSave',{username:'reader',password,role:'member',grants:[{groupId:group.id,role:'viewer'}]});await viewer.login('reader',password);let list=await viewer.action('list');assert.deepEqual(list.devices.map(d=>d.name),['Shared']);assert.deepEqual(list.devices[0].permissions,['view']);assert.equal(list.devices[0].encryptedPassword,undefined);await assert.rejects(viewer.action('power',{id:list.devices[0].id,action:'off'}),/Berechtigungen/);await assert.rejects(viewer.action('groupsSave',{name:'Denied'}),/Administratoren/);await assert.rejects(viewer.action('usersList'),/Administratoren/);await admin.action('groupsSave',{...group,name:'Renamed'});list=await viewer.action('list');assert.equal(list.devices[0].group,'Renamed');await admin.action('usersSave',{...account,enabled:false});await assert.rejects(viewer.action('list'),/abgelaufen/);const audit=await admin.action('audit');assert.ok(audit.some(e=>e.action==='usersSave'));const response=await fetch(url+'/api/status',{headers:{Origin:'https://untrusted.example'}});assert.equal(response.status,403);assert.equal(JSON.stringify(audit).includes(password),false)});
 test('Server uploads use group authorization and reject incomplete or unaligned images',async t=>{const service=createServer({directory:temp(t)});const address=await service.listen(0),client=new TeamClient(`http://127.0.0.1:${address.port}`,null,()=>{});t.after(async()=>{await client.logout();await service.close()});await client.setup(fs.readFileSync(service.identity.setupFile,'utf8'),'admin',password);await client.login('admin',password);const group=await client.action('groupsSave',{name:'Images'}),file=path.join(temp(t),'sample.iso');fs.writeFileSync(file,Buffer.alloc(4096,0x5a));const media=await client.upload(file,group.id);assert.equal(media.size,4096);assert.equal(media.sha256,crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'));assert.equal(media.file,undefined);assert.equal((await client.action('mediaList')).length,1);await client.action('mediaRemove',{id:media.id});assert.equal(fs.readdirSync(service.controller.media.blobs).length,0);fs.writeFileSync(file,Buffer.alloc(513));await assert.rejects(client.upload(file,group.id),/Vielfaches/);assert.equal(fs.readdirSync(service.controller.media.blobs).length,0)});
+
+test('Team notes require manage, survive edits and reject stale writes without dropping a console',async t=>{
+  const directory=temp(t),store=new Store(directory,new Vault(directory)),controller=new Controller(store);
+  const group=controller.groups.save({name:'Test'});
+  const [device]=store.save({name:'Console',host:'127.0.0.1',username:'admin',groupId:group.id,password,remember:true});
+  const context=role=>({user:{id:'tester',username:'Tester',role:'member',grants:[{groupId:group.id,role}]}});
+  const update=(role,note,previous='')=>controller.action(context(role),'saveNote',{id:device.id,note,previous});
+  controller.sessions.set('test',{deviceId:device.id,session:{close(){assert.fail('unexpected disconnect')}}});
+  for(const role of ['viewer','operator'])await assert.rejects(update(role,'test'),{code:'FORBIDDEN'});
+  await assert.rejects(update('manager','x'.repeat(2001)),/2000/);
+  await update('manager','Rack 12');
+  await assert.rejects(update('manager','older'),/geändert/);
+  assert.equal(controller.list(context('viewer').user).devices[0].note,'Rack 12');
+  store.save({...device,name:'Updated',note:'bad'});
+  assert.equal(new Store(directory,new Vault(directory)).list()[0].note,'Rack 12');
+  assert.equal(await store.password(device.id),password);
+  await update('manager','','Rack 12');
+  assert.equal(store.list()[0].note,'');
+});
+
+test('AMT forwards the socket close reason but not a manual stop as a disconnect',async t=>{
+  const {Redirection}=require('../electron/redirection.cjs');
+  t.mock.method(Redirection.prototype,'start',async function(){this.ready()});
+  const directory=temp(t),store=new Store(directory,new Vault(directory)),controller=new Controller(store);
+  const group=controller.groups.save({name:'Lab'});
+  const [{id}]=store.save({name:'Console',host:'127.0.0.1',username:'admin',groupId:group.id,password});
+  const events=[],ctx={owner:'test',notify:event=>events.push(event)};
+  for(const manual of [true,false]){
+    const sessionId=crypto.randomUUID();
+    await controller.action(ctx,'startKvm',{id,sessionId});
+    if(manual)await controller.action(ctx,'stopKvm',{sessionId});
+    else controller.sessions.get(sessionId).session.close('DISCONNECTED');
+    assert.equal(events.at(-1).type,'closed');
+    assert.equal(events.at(-1).reason,manual?undefined:'DISCONNECTED');
+    assert.equal(controller.sessions.size,0);
+  }
+});

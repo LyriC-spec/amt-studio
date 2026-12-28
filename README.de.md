@@ -8,7 +8,16 @@ AMT Studio verwaltet Geräte und Gruppen, öffnet KVM-/SOL-Konsolen und stellt v
 
 ![Orbit mit frei erfundenen Geräten](docs/images/orbit-dark.png)
 
-Dies ist eine frühe Community-Version (0.3.3) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
+Dies ist eine frühe Community-Version (0.3.4) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
+
+## Neu in 0.3.4
+
+- Das **Dashboard** zeigt aktuelle Prüfungen, Fehler, Gruppen, Favoriten und die Anzahl offener Konsolentabs. Geräte ohne aktuellen Status erscheinen separat.
+- Öffne eine KVM-Sitzung und wähle **2× KVM** oder **4× KVM**. Füge weitere Geräte über das Auswahlfeld hinzu. Ein Klick auf die Kopfzeile eines Bildes öffnet die Einzelansicht. Die Übersicht passt alle Bilder ein und sperrt die Eingabe.
+- Nach einem Netzabbruch versucht AMT Studio nach 2, 5 und 10 Sekunden, eine zuvor verbundene Konsole wieder zu öffnen. Das lässt sich in den Einstellungen abschalten. Die Eingabe bleibt gesperrt. Bei manuellem Trennen, belegter Konsole, Anmelde- oder Zertifikatsfehler endet der Versuch. SOL und Medien starten nicht erneut.
+- Zoom, Bildposition und AMT-Farbtiefe merkt sich der Browser pro Gerät und Benutzer. Mit dem Stern markierte Geräte stehen oben.
+- Wer das Gerät verwalten darf, kann in den Gerätedetails eine Teamnotiz bearbeiten. Alle mit Zugriff auf das Gerät können sie lesen. Trage dort keine Geheimnisse ein.
+- Die **KVM-Diagnose** zeigt Verbindungsart, Auflösung und verfügbare Bilddaten. Bei Bedarf fragt die Anwendung die Pixelreduktion erneut ab. „Unbekannt“ bedeutet, dass AMT keinen verwertbaren Wert gemeldet hat.
 
 ## Funktionen
 
