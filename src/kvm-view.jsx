@@ -1,5 +1,5 @@
 import {t} from './i18n.mjs';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {readPreference,writePreference} from "./personal.mjs";
 import { Activity,ScanLine } from 'lucide-react';
 
@@ -16,7 +16,7 @@ export function PictureSize({ value, onChange, disabled }) {
   </label>;
 }
 
-export function usePictureSize(size,key,overview=false) {
+export function usePictureSize(size,key,overview=false,away=false) {
   const viewport = useRef(null);
   const initial=useRef(null);
   if(!initial.current)initial.current=readPreference(key);
@@ -24,14 +24,18 @@ export function usePictureSize(size,key,overview=false) {
   const mode=overview?'fit':savedMode;
   const [available,setAvailable]=useState(null);
   const position=useRef(initial.current);
-  useEffect(()=>{
-    const observer=new ResizeObserver(([entry])=>{
+  useLayoutEffect(()=>{
+    // Moving the portal keeps this element alive but changes its document.
+    // Observe it in the window that now owns the viewport, including after docking.
+    const el=viewport.current;
+    const owner=el.ownerDocument.defaultView;
+    const observer=new owner.ResizeObserver(([entry])=>{
       const {width,height}=entry.contentRect;
       if(width>0&&height>0)setAvailable({width,height});
     });
-    observer.observe(viewport.current);
+    observer.observe(el);
     return ()=>observer.disconnect();
-  },[]);
+  },[away]);
   useLayoutEffect(()=>{
     const el=viewport.current;
     if(!size||!el||!el.clientWidth)return;

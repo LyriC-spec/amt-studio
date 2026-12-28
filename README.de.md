@@ -8,11 +8,15 @@ AMT Studio verwaltet Geräte und Gruppen, öffnet KVM-/SOL-Konsolen und stellt v
 
 ![Orbit mit frei erfundenen Geräten](docs/images/orbit-dark.png)
 
-Dies ist eine frühe Community-Version (0.3.6) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
+Dies ist eine frühe Community-Version (0.3.7) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
 
 [Ausblick auf 0.4.0 (Englisch)](docs/ROADMAP-0.4.md)
 
-## Neu in 0.3.6
+## Neu in 0.3.7
+
+Mit **Einpassen** bleibt das KVM-Bild auch im separaten Fenster von Intel AMT und JetKVM vollständig sichtbar. Die Größe passt sich automatisch an, wenn du die **KVM-Werkzeuge** öffnest oder schließt, die Fenstergröße änderst oder die Konsole zurückholst. Das Seitenverhältnis bleibt erhalten. Bei festem Zoom kannst du weiterhin scrollen.
+
+## Seit 0.3.6
 
 - Mit **Strg+K** oder **Cmd+K** suchst du nach Name, Adresse, Protokoll oder Gruppe. Wähle mit den Pfeiltasten ein Gerät und öffne KVM mit Enter. Per Rechtsklick findest du je nach Berechtigung auch SOL, Medien und Stromaktionen.
 - Verschiebe die laufende Konsole in ein eigenes Fenster und hole sie wieder zurück. Die Verbindung bleibt bestehen. Nach jedem Wechsel ist die Eingabe gesperrt. Die Kamera speichert das empfangene Bild als PNG in Originalgröße.

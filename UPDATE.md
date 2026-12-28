@@ -2,23 +2,17 @@
 
 [Deutsche Anleitung](UPDATE.de.md)
 
-Use this guide to update an existing Docker installation to **0.3.6**. The [v0.3.6 release](https://github.com/LyriC-spec/amt-studio/releases/tag/v0.3.6) includes the Docker archives and their SHA-256 checksums.
+Use this guide to update an existing Docker installation to **0.3.7**. The [v0.3.7 release](https://github.com/LyriC-spec/amt-studio/releases/tag/v0.3.7) includes the Docker archives and their SHA-256 checksums.
 
-## What's new in 0.3.6
+## What's new in 0.3.7
 
-- Press **Ctrl+K** or **Cmd+K** to find a device by name, address, protocol or group. Use the arrow keys and Enter to open KVM. Right-click a device for permitted actions including SOL, media and power controls.
-- Move the running console to a second window and dock it again without reconnecting. Input switches to view only on each move. Save a PNG at the incoming resolution, independent of zoom.
-- **KVM tools** shows traffic and AMT display updates or JetKVM video statistics. A static desktop may produce zero updates. Enable keyboard and mouse to preview clipboard text or a shortcut, then review and confirm the target. Each newline sends Enter. Use a matching German or US keyboard layout. Check Caps Lock and dead keys on the target.
-- Save up to 32 named text or shortcut macros per account in this browser. **Macros are unencrypted. Never save credentials.**
-- Devices warn about changed certificates and expiry within 30 days when TLS information is available. Verify the fingerprint independently before trusting any replacement.
-- Customize rack labels, unit numbers, status and density for your browser. The shared placement stays the same.
-- Administrators can [back up and restore team data](#team-backup) including the media library.
+In a separate Intel AMT or JetKVM window, **Fit** now adjusts the picture when you open or close **KVM tools**, resize the window or move the console back. The entire picture stays visible at its original aspect ratio. Fixed zoom levels still allow scrolling.
 
 See the [changelog](CHANGELOG.md) and [FAQ](docs/FAQ.md) for details.
 
 ## Team backup
 
-Before your first upgrade from 0.3.5, keep an offline copy of the complete data volume as described below. The new backup option is available from 0.3.6 onwards.
+Before upgrading, keep an offline copy of the complete data volume as described below. Version 0.3.6 and later also support encrypted team backups.
 
 1. Close all consoles and media sessions. Wait for pending requests to finish. Open **Settings → Encrypted team backup** as an administrator.
 2. Enter your current administrator password and a separate backup password (12–256 characters). Keep the downloaded `.amtbackup` file and its password separately. A lost backup password cannot be recovered.
@@ -32,10 +26,10 @@ Choose the archive for the machine that runs Docker. Docker Desktop needs Linux 
 
 | Docker host | Archive |
 | --- | --- |
-| AMD64 or x86-64 | `amt-studio-0.3.6-linux-amd64.tar.gz` |
-| ARM64 or AArch64, including Raspberry Pi 5 | `amt-studio-0.3.6-linux-arm64.tar.gz` |
+| AMD64 or x86-64 | `amt-studio-0.3.7-linux-amd64.tar.gz` |
+| ARM64 or AArch64, including Raspberry Pi 5 | `amt-studio-0.3.7-linux-arm64.tar.gz` |
 
-Also download the matching `.sha256` file from the [release](https://github.com/LyriC-spec/amt-studio/releases/tag/v0.3.6).
+Also download the matching `.sha256` file from the [release](https://github.com/LyriC-spec/amt-studio/releases/tag/v0.3.7).
 
 Run the Compose commands below from your existing Compose directory. Keep the same Compose project name and any existing `-f` options so Docker reuses your data volume.
 
@@ -44,8 +38,8 @@ Run the Compose commands below from your existing Compose directory. Keep the sa
 For AMD64 on Linux:
 
 ```sh
-sha256sum -c amt-studio-0.3.6-linux-amd64.tar.gz.sha256
-docker load -i amt-studio-0.3.6-linux-amd64.tar.gz
+sha256sum -c amt-studio-0.3.7-linux-amd64.tar.gz.sha256
+docker load -i amt-studio-0.3.7-linux-amd64.tar.gz
 ```
 
 On macOS, use `shasum -a 256 -c` to check the archive. For ARM64, substitute `arm64` for `amd64` in both file names. Proceed with `docker load` once the checksum matches.
@@ -53,12 +47,12 @@ On macOS, use `shasum -a 256 -c` to check the archive. For ARM64, substitute `ar
 For PowerShell, compare the two SHA-256 values before loading the archive:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\amt-studio-0.3.6-linux-amd64.tar.gz
-Get-Content .\amt-studio-0.3.6-linux-amd64.tar.gz.sha256
-docker load -i .\amt-studio-0.3.6-linux-amd64.tar.gz
+Get-FileHash -Algorithm SHA256 .\amt-studio-0.3.7-linux-amd64.tar.gz
+Get-Content .\amt-studio-0.3.7-linux-amd64.tar.gz.sha256
+docker load -i .\amt-studio-0.3.7-linux-amd64.tar.gz
 ```
 
-The archive loads the local image tag **`amt-studio-web:0.3.6`**. The Docker archives are distributed as GitHub release assets.
+The archive loads the local image tag **`amt-studio-web:0.3.7`**. The Docker archives are distributed as GitHub release assets.
 
 ## 3. Back up the current installation
 
@@ -88,10 +82,10 @@ Check that the copy contains `data/vault.key` and the rest of the data. Include 
 Set the image in the existing `.env`:
 
 ```dotenv
-AMT_IMAGE=amt-studio-web:0.3.6
+AMT_IMAGE=amt-studio-web:0.3.7
 ```
 
-For a Compose file that pins the image directly, set the `amt-studio` service’s `image` to `amt-studio-web:0.3.6`. Preserve the existing ports, TLS paths, bind address, and volume mappings. If `AMT_IMAGE` is set in the shell, that value takes precedence over `.env`.
+For a Compose file that pins the image directly, set the `amt-studio` service’s `image` to `amt-studio-web:0.3.7`. Preserve the existing ports, TLS paths, bind address, and volume mappings. If `AMT_IMAGE` is set in the shell, that value takes precedence over `.env`.
 
 ```sh
 docker compose up -d --no-build --pull never --wait --wait-timeout 90 amt-studio
@@ -102,13 +96,13 @@ These flags use the loaded image. If startup fails, check `docker compose logs -
 
 ## 5. Verify the update
 
-Confirm that the container reports `healthy` and uses `amt-studio-web:0.3.6`. Reload the browser and verify that:
+Confirm that the container reports `healthy` and uses `amt-studio-web:0.3.7`. Reload the browser and verify that:
 
-- AMT Studio displays **0.3.6**.
+- AMT Studio displays **0.3.7**.
 - Your existing sign-in, devices, groups, users, and media are available.
 - Switching between Compact and Rack works. Check that your existing rack placements are intact. Rack layouts are saved in `groups.json` in the team data volume.
 - **Ctrl+K** or **Cmd+K** finds a known device. Press Esc to dismiss the search.
-- In an available view-only KVM session, open **KVM tools** and check the connection statistics. Move the console to a separate window and dock it again. The session should stay connected with input disabled.
+- In an available view-only KVM session, open **KVM tools** and check the connection statistics. Move the console to a separate window and select **Fit**. Hide and reopen the tools, resize the window and check that all four picture edges remain visible. Dock the console again. The session should stay connected with input disabled.
 - Administrators can see **Settings → Encrypted team backup**. Use a separate test instance for restore checks.
 - **Settings → Language** switches the interface between English and German.
 
@@ -124,7 +118,7 @@ Restore data only while the team server is stopped. Restore the matching vault k
 
 ## Build from source
 
-To build locally, use the matching Git tag, `v0.3.6` for this release. Back up local changes and the existing deployment, then check that the Compose build context and image tag match the selected source:
+To build locally, use the matching Git tag, `v0.3.7` for this release. Back up local changes and the existing deployment, then check that the Compose build context and image tag match the selected source:
 
 ```sh
 docker compose up -d --build --wait --wait-timeout 90 amt-studio

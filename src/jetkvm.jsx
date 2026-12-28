@@ -20,7 +20,7 @@ export function JetKvm({session,active,overview,away,windowButton,onClose}){
  const focus=useConsoleFocus(surface,active,overview,away);
   const stats=useStreamStats(status,connection);
   useEffect(()=>{setInput(false);release();if(video.current?.srcObject)void video.current.play().catch(()=>{})},[away]);
-  const picture=usePictureSize(size,session.pictureKey,overview);
+  const picture=usePictureSize(size,session.pictureKey,overview,away);
  const [failureCode,setFailureCode]=useState('');
  const [toolsClient,setToolsClient]=useState(null),[transportId,setTransportId]=useState(''),[toolPanel,setToolPanel]=useState(null);
  useEffect(()=>{

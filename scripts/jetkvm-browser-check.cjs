@@ -1,5 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),assert=require('node:assert/strict'),{once}=require('node:events');
 const {WebSocketServer}=require('ws'),{chromium,expect}=require('@playwright/test'),{createServer}=require('../server/server.cjs');
+const {expectPictureFit,checkPopupFit}=require('./picture-fit.cjs');
 const root=path.join(__dirname,'..'),directory=fs.mkdtempSync(path.join(os.tmpdir(),'amt-jet-browser-'));
 (async()=>{
  const service=createServer({directory}),address=await service.listen(0);await service.identity.setup(fs.readFileSync(service.identity.setupFile,'utf8'),'admin','browser-test-password');
@@ -65,7 +66,9 @@ const root=path.join(__dirname,'..'),directory=fs.mkdtempSync(path.join(os.tmpdi
   await page.getByRole('button',{name:'In eigenem Fenster öffnen'}).click();
   const popup=await popupPromise;
   await expect.poll(()=>popup.locator('video').evaluate(v=>!v.paused&&v.videoWidth>=320)).toBe(true);
+  await checkPopupFit(popup);
   await popup.close();
+  await expectPictureFit(page);
   await expect.poll(()=>page.locator('video').evaluate(v=>!v.paused&&v.videoWidth>=320)).toBe(true);
   await page.locator('video').dispatchEvent('keydown',{key:'a',code:'KeyA'});assert.equal((await peer.evaluate(()=>window.packets)).filter(p=>p[0]===5).length,0);
   await page.getByRole('button',{name:'Tastatur & Maus aktivieren',exact:true}).click();await expect(page.locator('video')).toBeFocused();await page.locator('video').click();await page.locator('video').dispatchEvent('keydown',{key:'z',code:'KeyY'});await page.locator('video').dispatchEvent('keyup',{key:'z',code:'KeyY'});await expect.poll(()=>peer.evaluate(()=>window.packets.some(p=>p.join(',')==='5,28,1'))).toBe(true);

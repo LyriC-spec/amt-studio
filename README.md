@@ -8,11 +8,15 @@ Manage devices, open remote consoles and share access with your team. AMT Studio
 
 ![AMT Studio in the Orbit dark design, showing fictional devices](docs/images/orbit-dark.png)
 
-> Early community release, version 0.3.6. Use on a trusted management network or VPN. Hardware support depends on device firmware and provisioning. This is an independent project, not affiliated with Intel or JetKVM.
+> Early community release, version 0.3.7. Use on a trusted management network or VPN. Hardware support depends on device firmware and provisioning. This is an independent project, not affiliated with Intel or JetKVM.
 
 [Planning for 0.4.0](docs/ROADMAP-0.4.md)
 
-## New in 0.3.6
+## New in 0.3.7
+
+In a separate Intel AMT or JetKVM window, **Fit** now adjusts the picture when you open or close **KVM tools**, resize the window or move the console back. The entire picture stays visible at its original aspect ratio. Fixed zoom levels still allow scrolling.
+
+## Since 0.3.6
 
 - Press **Ctrl+K** or **Cmd+K** to find a device by name, address, protocol or group. Use the arrow keys and Enter to open KVM. Right-click a device for permitted actions including SOL, media and power controls.
 - Move the running console to a second window and dock it again without reconnecting. Input switches to view only on each move. Save a PNG at the incoming resolution, independent of zoom.

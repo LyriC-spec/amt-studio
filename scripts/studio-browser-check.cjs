@@ -2,6 +2,7 @@ const {chromium,expect}=require('@playwright/test');
 const {createServer}=require('../server/server.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {expectPictureFit,checkPopupFit}=require('./picture-fit.cjs');
 const directory=fs.mkdtempSync(path.join(os.tmpdir(),'amt-studio-grid-'));
 (async()=>{
  const server=createServer({directory}),{port}=await server.listen(0);
@@ -152,12 +153,19 @@ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'amt-studio-grid-'));
   const popup=await popupPromise;
   await expect(popup.locator('.kvm-status-text')).toHaveText('Verbunden');
   await expect(popup.getByLabel('KVM-Bildgröße')).toHaveValue('150');
+  await checkPopupFit(popup);
   // Docking closes the window during the click, possibly before Chromium acknowledges it.
   const closed=popup.waitForEvent('close');
   await popup.getByRole('button',{name:'Ins Hauptfenster holen'}).click().catch(error=>{
     if(!popup.isClosed())throw error;
   });
   await closed;
+  await expectPictureFit(page);
+  await button('KVM-Werkzeuge').click();
+  await expectPictureFit(page);
+  await button('KVM-Werkzeuge').click();
+  await expectPictureFit(page);
+  await select.selectOption('150');
   await expect(page.locator('.kvm-status-text')).toHaveText('Verbunden');
   assert.equal(await page.evaluate(()=>window.grid.starts),1);
   const png=page.waitForEvent('download');

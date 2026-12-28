@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.7 — Fit the KVM picture in a separate window
+
+In a separate Intel AMT or JetKVM window, **Fit** now adjusts the picture when you open or close **KVM tools**, resize the window or move the console back. The entire picture stays visible at its original aspect ratio. Fixed zoom levels still allow scrolling.
+
 ## 0.3.6 — KVM tools, quick access and encrypted backups
 
 - Press **Ctrl+K** or **Cmd+K** to find a device by name, address, protocol or group. Use the arrow keys and Enter to open KVM. Right-click a device for permitted actions including SOL, media and power controls.

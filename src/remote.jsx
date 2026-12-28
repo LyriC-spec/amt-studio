@@ -33,7 +33,7 @@ export function Kvm({ session,active,overview,away,windowButton,onClose }) {
   const focus=useConsoleFocus(surface,active,overview,away);
   const stats=useStreamStats(status);
   useEffect(()=>{setInputEnabled(false);releaseInput()},[away]);
-  const picture=usePictureSize(size,session.pictureKey,overview);
+  const picture=usePictureSize(size,session.pictureKey,overview,away);
   const pointer = useRef({ x: 0, y: 0 }), pointerUsed = useRef(false);
   const recovery=useRecovery(status,failureCode,()=>setGeneration(n=>n+1));
   const reduction=decimation?.mode>0?(decimation.active?t("Pixelreduktion aktiv · AMT überträgt weniger Bildpunkte"):t("Pixelreduktion inaktiv")):t('Pixelreduktion unbekannt');
