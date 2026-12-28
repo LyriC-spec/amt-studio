@@ -141,3 +141,21 @@ if (isBrowser) window.amt = {
   },
   onKvm(callback) { listeners.add(callback); return () => listeners.delete(callback); }, cancelUpload: () => uploadRequest?.abort(),
 };
+
+export async function transferArchive({file,password,passphrase,confirm,handle,name}){
+  const payload=new TextEncoder().encode(JSON.stringify({password,passphrase,confirm}));
+  const size=new Uint8Array(4);new DataView(size.buffer).setUint32(0,payload.length);
+  const response=await fetch(file?'/api/restore':'/api/backup',{
+    method:'POST',headers:headers(),body:new Blob([size,payload,...(file?[file]:[])],{type:'application/octet-stream'})
+  });
+  if(!response.ok)throw Error((await response.json()).error);
+  if(file)return (await response.json()).ok;
+  if(handle){
+    await response.body.pipeTo(await handle.createWritable());
+  }else{
+    const url=URL.createObjectURL(await response.blob());
+    const link=document.createElement('a');link.download=name;link.href=url;link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  return true;
+}

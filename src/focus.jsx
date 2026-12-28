@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ChevronDown,Focus,Minimize2} from 'lucide-react';
 import {t} from './i18n.mjs';
 
-export function useConsoleFocus(surface,active,overview){
+export function useConsoleFocus(surface,active,overview,away){
   const [focused,setFocused]=useState(false),[shown,setShown]=useState(true);
   const timer=useRef();
   const enabled=focused&&active&&!overview;
@@ -13,7 +13,7 @@ export function useConsoleFocus(surface,active,overview){
   }
   useEffect(()=>{
     if(!enabled){setFocused(false);return}
-    const panel=surface.current;
+    const panel=surface.current,win=panel.ownerDocument.defaultView;
     const escape=e=>{
       if(e.key==='Escape'){
         e.preventDefault();e.stopImmediatePropagation();
@@ -23,14 +23,14 @@ export function useConsoleFocus(surface,active,overview){
     };
     const reveal=e=>{if(e.clientY<32)show()};
     show();
-    window.addEventListener('keydown',escape,true);
+    win.addEventListener('keydown',escape,true);
     panel.addEventListener('pointermove',reveal);
     return ()=>{
       clearTimeout(timer.current);
-      window.removeEventListener('keydown',escape,true);
+      win.removeEventListener('keydown',escape,true);
       panel.removeEventListener('pointermove',reveal);
     };
-  },[enabled]);
+  },[enabled,away]);
   const label=enabled?t('Fokusmodus beenden'):t('Fokusmodus');
   return {
     className:enabled?' focus-panel'+(shown?' tools-shown':''):'',

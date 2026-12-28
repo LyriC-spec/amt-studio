@@ -7,11 +7,11 @@ export async function api(action,payload){if(!window.amt)throw new Error(t("Kein
 const Btn=({icon:Icon,children,primary,...props})=><button className={`button ${primary?'primary':''}`} {...props}>{Icon&&<Icon size={16}/>}{children}</button>;
 const size=value=>value>=1024**3?`${(value/1024**3).toFixed(2)} GiB`:`${(value/1024**2).toFixed(1)} MiB`;
 const roles={viewer:'Lesen',operator:'Bedienen',manager:'Verwalten'};
-export function WorkspacePage({page,devices,groups,user,workspace,onRefresh,onWorkspace,onNotice,onOpenSol}){
+export function WorkspacePage({initialDevice,page,devices,groups,user,workspace,onRefresh,onWorkspace,onNotice,onOpenSol}){
   const [upload,setUpload]=useState(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),[media,setMedia]=useState([]),[accounts,setAccounts]=useState([]),[events,setEvents]=useState([]),[sessions,setSessions]=useState([]);
   const [groupForm,setGroupForm]=useState({name:'',description:'',color:'#b5e9cb'}),[target,setTarget]=useState(''),[selected,setSelected]=useState([]),[account,setAccount]=useState(null);
-  const [deviceId,setDeviceId]=useState(devices[0]?.id||''),[groupId,setGroupId]=useState(groups[0]?.id||''),[mediaId,setMediaId]=useState(''),[mode,setMode]=useState('now');
+  const [deviceId,setDeviceId]=useState((page==='media'&&initialDevice)||devices[0]?.id||''),[groupId,setGroupId]=useState(groups[0]?.id||''),[mediaId,setMediaId]=useState(''),[mode,setMode]=useState('now');
   const [connection,setConnection]=useState({address:localStorage.getItem('amt-team-address')||'https://',username:'',password:'',token:''}),[setup,setSetup]=useState(false);
   const [bootKind,setBootKind]=useState('iso');
   const [usbCompatibility,setUsbCompatibility]=useState(true);

@@ -32,7 +32,7 @@ export class KvmKeyboard {
   const modifier=special[event.code];
   if(modifier!=null){this.emit(modifier,true);this.pressed.set(id,{symbol:modifier});return true}
   const altGr=Boolean(event.getModifierState?.('AltGraph')||this.pressed.has('AltRight'));
-  const shortcut=event.metaKey||event.ctrlKey&&!altGr||event.altKey&&!altGr;
+  const shortcut=event.chord||event.metaKey||event.ctrlKey&&!altGr||event.altKey&&!altGr;
   if(layout!=='physical'&&!shortcut&&event.key?.length===1){
    const mapping=layouts[layout]?.get(event.key);if(!mapping)return false;
    // Temporarily replace local modifiers; AltGr can arrive as Ctrl+Alt on Windows.

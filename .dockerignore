@@ -17,3 +17,4 @@
 !vite.config.mjs
 !tests/
 !tests/**
+*.amtbackup

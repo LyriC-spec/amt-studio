@@ -26,10 +26,13 @@ function validateDevice(input) {
 }
 function normalizeFingerprint(value) { return String(value || '').replace(/:/g, '').toLowerCase(); }
 const codedError=(message,code)=>Object.assign(new Error(message),{code});
+function rememberCertificate(device,cert){
+  if(cert?.fingerprint256)device.certificate={fingerprint:cert.fingerprint256,validFrom:cert.valid_from,validTo:cert.valid_to};
+}
 function checkPin(cert, expected) {
   const actual = normalizeFingerprint(cert.fingerprint256);
   const pin = normalizeFingerprint(expected);
-  if (!/^[a-f0-9]{64}$/.test(pin) || actual !== pin) throw codedError('Das Zertifikat stimmt nicht mit dem gespeicherten SHA-256-Fingerabdruck überein. Verbindung abgebrochen.','CERTIFICATE');
+  if (!/^[a-f0-9]{64}$/.test(pin) || actual !== pin) throw Object.assign(codedError('Das Zertifikat stimmt nicht mit dem gespeicherten SHA-256-Fingerabdruck überein. Verbindung abgebrochen.','CERTIFICATE'),{pinChanged:true});
   const now = Date.now();
   if (!Number.isFinite(Date.parse(cert.valid_from)) || !Number.isFinite(Date.parse(cert.valid_to)) || now < Date.parse(cert.valid_from) || now > Date.parse(cert.valid_to)) throw codedError('Das Gerätezertifikat ist noch nicht oder nicht mehr gültig.','CERTIFICATE');
 }
@@ -44,7 +47,12 @@ function connectTls(device, port) {
     socket.once('error', error => { clearTimeout(timer); reject(error); });
     socket.once('secureConnect', () => {
       clearTimeout(timer);
-      try { if (device.fingerprint) checkPin(socket.getPeerCertificate(), device.fingerprint); resolve(socket); }
+      try {
+        const cert=socket.getPeerCertificate();
+        if(port===device.managementPort)rememberCertificate(device,cert);
+        if(device.fingerprint)checkPin(cert,device.fingerprint);
+        resolve(socket);
+      }
       catch (error) { socket.destroy(); reject(error); }
     });
   });
@@ -73,4 +81,4 @@ function friendlyError(error) {
   if (['ENOTFOUND','EAI_AGAIN','EHOSTUNREACH','ENETUNREACH','ETIMEDOUT'].includes(code)) return { message: 'Prüfe die Geräteadresse und die Verbindung über LAN oder VPN.', code };
   return { message: error.message || 'Verbindung fehlgeschlagen.', code };
 }
-module.exports = { validateDevice, checkPin, connectTls, tlsOptions, inspectCertificate, friendlyError, codedError };
+module.exports = { rememberCertificate, validateDevice, checkPin, connectTls, tlsOptions, inspectCertificate, friendlyError, codedError };

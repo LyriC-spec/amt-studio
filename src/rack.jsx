@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ArrowDownToLine,Box,Check,ChevronRight,GripVertical,Monitor,RefreshCw,Server,WandSparkles} from 'lucide-react';
+import {personalKey,readPreference,writePreference} from './personal.mjs';
 import {api} from './workspace.jsx';
 import {t,message} from './i18n.mjs';
 
@@ -21,6 +22,12 @@ export function RackView({groups,devices,user,info,connect,details,refresh,onUpd
 }
 
 function Rack({groups,group,members,info,connect,details,refresh,onUpdate,editable,user,pick}){
+  const pref=personalKey(user,'rackDisplay',group.id);
+  const [display,setDisplay]=useState(()=>readPreference(pref));
+  function customize(values){
+    const next={...display,...values};setDisplay(next);
+    if(!writePreference(pref,next))setError(t('Browser konnte die Auswahl nicht speichern.'));
+  }
   const rack=group.rack||empty;
   const {height,slots}=rack;
   const [selected,select]=useState(null), [draft,setDraft]=useState(null);
@@ -85,7 +92,7 @@ function Rack({groups,group,members,info,connect,details,refresh,onUpdate,editab
       <div className="rack-meter">{numbers(height).map(i=><i key={i} className={slots.some(s=>s.unit<=i&&i<s.unit+s.size)?'filled':''}/>)}</div>
       <div className="cabinet">
         <div className="rack-crown"><span>AMT STUDIO</span><i/><span>{height}U</span></div>
-        <div className="rack-units" style={{'--units':height}}>
+        <div className={'rack-units'+(display.compact?' dense':'')+(display.units===false?' no-units':'')} style={{'--units':height}}>
           {units.map(i=>{
             const slot=slots.find(s=>i>=s.unit&&i<s.unit+s.size);
             return <React.Fragment key={i}>
@@ -100,12 +107,12 @@ function Rack({groups,group,members,info,connect,details,refresh,onUpdate,editab
           {slots.map(s=>{
             const d=members.find(m=>m.id===s.id);if(!d)return null;
             const state=info[d.id]?.state;
-            return <div key={s.id} className={'rack-server '+(d.kind==='jetkvm'?'jet':'amt')+(d.id===device?.id?' picked':'')}
+            return <div key={s.id} data-device={d.id} className={'rack-server '+(d.kind==='jetkvm'?'jet':'amt')+(d.id===device?.id?' picked':'')}
               style={{gridRow:(height-s.unit-s.size+2)+' / span '+s.size}} draggable={editable&&!busy}
               onDragStart={e=>begin(e,d.id)} onDragEnd={end}>
               <button className="rack-face" disabled={busy} onClick={()=>choose(d.id)} title={d.name+' · '+d.host+' · '+label(state)}>
                 <i className={'rack-light '+state} aria-label={label(state)}/>
-                <span className="rack-caption"><strong>{d.name}</strong><small>{d.host}</small></span>
+                <span className="rack-caption"><strong>{display.names?.[d.id]||d.name}</strong><small>{display.status?label(state):d.host}</small></span>
                 <span className="rack-vents"/><span className="rack-drives" aria-hidden="true"><i/><i/><i/><i/></span>
                 <span className="rack-type">{d.kind==='jetkvm'?'JetKVM':'AMT'}</span>
               </button>
@@ -143,8 +150,14 @@ function Rack({groups,group,members,info,connect,details,refresh,onUpdate,editab
         {(error||stale||(!available&&device&&editable))?<div role="alert">{message(error)||(stale?t('Das Rack wurde geändert. Bitte neu laden.'):t('Kein freier Platz an dieser Position.'))}
           {(stale||error)&&<button onClick={()=>{choose(null);refresh()}}>{t('Neu laden')}</button>}</div>:notice&&<div role="status"><Check size={14}/>{notice}</div>}
       </section>
+      <details className="rack-custom">
+        <summary>{t('Meine Rack-Ansicht')}</summary>
+        {device&&<label className="rack-field">{t('Anzeigename')} · {device.name}<input value={display.names?.[device.id]||''} maxLength={54} placeholder={device.name} onChange={e=>customize({names:{...display.names,[device.id]:e.target.value}})}/></label>}
+        {[['units','HE anzeigen'],['status','Status statt Adresse'],['compact','Flache Einschübe']].map(([key,title])=>
+          <label key={key}><input type="checkbox" checked={display[key]??(key==='units')} onChange={e=>customize({[key]:e.target.checked})}/>{t(title)}</label>)}
+      </details>
       <section><div className="rack-title"><h2>{t('Nicht platziert')}</h2><b>{free.length}</b></div>
-        {free.map(d=><button key={d.id} className="loose-device" disabled={busy} draggable={editable&&!busy}
+        {free.map(d=><button key={d.id} className="loose-device" data-device={d.id} disabled={busy} draggable={editable&&!busy}
           onClick={()=>choose(d.id)} onDragStart={e=>begin(e,d.id)} onDragEnd={end} aria-pressed={device?.id===d.id}>
           {editable&&<GripVertical size={14}/>}<span>{d.name}<small>{d.host}</small></span><i className={'rack-light '+info[d.id]?.state}/></button>)}
         {editable&&free.length>0&&<button className="button fill-rack" disabled={busy||used===height} onClick={fill}><WandSparkles size={15}/>{t('Freie Plätze füllen · je 1 HE')}</button>}

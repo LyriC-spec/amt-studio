@@ -46,7 +46,7 @@ export function Dashboard({devices,info,favorites,toggle,open,connect,sessions,c
   const groups=Map.groupBy ? Map.groupBy(devices,d=>d.group) : devices.reduce((m,d)=>m.set(d.group,[...(m.get(d.group)||[]),d]),new Map());
   const share=count=>devices.length?100*count/devices.length:0;
   function rows(list){
-    return list.map(d=><div key={d.id} className="dash-row">
+    return list.map(d=><div key={d.id} data-device={d.id} className="dash-row">
       <StarButton favorite={favorites.includes(d.id)} toggle={toggle} device={d}/>
       <button className="dash-name" onClick={()=>open(d)}><strong>{d.name}</strong><small>{d.host} · {d.group}</small>
         {info[d.id]?.state==='error'&&<small className="issue-text">{message(info[d.id].error)}</small>}

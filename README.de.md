@@ -8,15 +8,19 @@ AMT Studio verwaltet Geräte und Gruppen, öffnet KVM-/SOL-Konsolen und stellt v
 
 ![Orbit mit frei erfundenen Geräten](docs/images/orbit-dark.png)
 
-Dies ist eine frühe Community-Version (0.3.5) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
+Dies ist eine frühe Community-Version (0.3.6) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
 
-## Neu in 0.3.5
+[Ausblick auf 0.4.0 (Englisch)](docs/ROADMAP-0.4.md)
 
-- Unter **Geräte** kannst du zwischen **Standard**, **Kompakt** und **Rack** wechseln. Der Browser merkt sich die Ansicht für jedes Konto.
-- Jede Gruppe hat ein gemeinsames Rack. Wer die Gruppe verwalten darf, kann die Höhe von 1 bis 48 Höheneinheiten (HE) einstellen. Ziehe ein Gerät auf einen freien Platz oder wähle die unterste HE und die Gerätehöhe (1 bis 8 HE). **Freie Plätze füllen** verteilt noch nicht platzierte Geräte von unten nach oben mit je 1 HE. **Herausnehmen** lässt das Gerät in der Geräteliste. Hat jemand das Rack inzwischen geändert, lade es vor dem nächsten Versuch neu.
-- In der **Kompaktansicht** bleiben Suche, Filter, Favoriten und die KVM-Schaltfläche direkt erreichbar. Die Spaltenüberschriften sortieren die Liste. Ein Klick auf den Gerätenamen öffnet die Details.
-- Der **Fokusmodus** blendet bei einer einzelnen Intel-AMT- oder JetKVM-Sitzung die Navigation aus. Die Verbindung bleibt bestehen. Bewege die Maus an den oberen Bildrand oder tippe auf den Pfeil, um die Werkzeugleiste einzublenden. Esc beendet den Fokusmodus lokal. Die Einstellung für Tastatur und Maus bleibt erhalten.
-- Serein, Luma und Orbit haben jeweils eigene Bedienelemente, Dashboard-Ansichten und Zeilenabstände im hellen und dunklen Modus.
+## Neu in 0.3.6
+
+- Mit **Strg+K** oder **Cmd+K** suchst du nach Name, Adresse, Protokoll oder Gruppe. Wähle mit den Pfeiltasten ein Gerät und öffne KVM mit Enter. Per Rechtsklick findest du je nach Berechtigung auch SOL, Medien und Stromaktionen.
+- Verschiebe die laufende Konsole in ein eigenes Fenster und hole sie wieder zurück. Die Verbindung bleibt bestehen. Nach jedem Wechsel ist die Eingabe gesperrt. Die Kamera speichert das empfangene Bild als PNG in Originalgröße.
+- **KVM-Werkzeuge** zeigt Datenrate und Bildaktualisierungen bei AMT oder Videostatistiken bei JetKVM. Bei einem Standbild kann die Anzeige auf null fallen. Aktiviere Tastatur und Maus, füge Text ein und prüfe vor dem Senden das Ziel. Jeder Zeilenumbruch sendet Enter. Wähle die deutsche oder US-Belegung passend zum Ziel und achte auf Feststelltaste und Akzenttasten.
+- Du kannst pro Konto bis zu 32 Texte oder Tastenkombinationen als Makros speichern. **Makros liegen unverschlüsselt im Browser. Speichere dort keine Kennwörter.**
+- Die Geräteliste warnt bei einem geänderten Zertifikat und ab 30 Tagen vor Ablauf, sofern die TLS-Daten vorliegen. Prüfe neue Fingerabdrücke unabhängig, bevor du sie bestätigst.
+- Unter **Meine Rack-Ansicht** kannst du Namen, HE-Nummern, Statusanzeige und Abstände für deinen Browser anpassen. Die gemeinsamen Gerätepositionen bleiben erhalten.
+- Administratoren können die [Teamdaten samt Medien sichern und wiederherstellen](UPDATE.de.md#teamsicherung).
 
 [Rack in Luma](docs/images/rack-luma-dark.png) · [Kompaktansicht in Orbit](docs/images/compact-orbit-dark.png) (Beispieldaten)
 

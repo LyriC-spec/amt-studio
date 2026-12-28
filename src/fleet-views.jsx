@@ -26,7 +26,7 @@ export function CompactList({devices,info,favorites,toggle,details,connect,user,
         </div>;
       })}<span role="columnheader">KVM</span>
     </div>
-    {order.map(d=><div key={d.id} role="row" className="compact-row">
+    {order.map(d=><div key={d.id} role="row" data-device={d.id} className="compact-row">
       <div role="cell"><StarButton device={d} favorite={favorites.includes(d.id)} toggle={toggle}/></div>
       <div role="cell" className="col-name"><button onClick={()=>details(d)} title={d.name+' · '+d.host}><strong>{d.name}</strong><ChevronRight size={13}/></button></div>
       <span role="cell" className="col-host" title={d.host}>{d.host}</span>

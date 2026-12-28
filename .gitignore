@@ -12,6 +12,7 @@ tls/
 *.pem
 *.key
 *.pfx
+*.amtbackup
 *.dpapi.json
 setup-token.txt
 playwright-report/

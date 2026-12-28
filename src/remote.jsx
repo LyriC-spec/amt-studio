@@ -1,3 +1,4 @@
+import {ConsoleTools,useStreamStats} from './console-tools.jsx';
 import {useConsoleFocus} from './focus.jsx';
 import {useRecovery} from './recovery.jsx';
 import {readPreference,writePreference} from './personal.mjs';
@@ -15,7 +16,7 @@ function toBytes(text) { return Uint8Array.from(text, char => char.charCodeAt(0)
 function binaryText(bytes) { let result = ''; for (let i = 0; i < bytes.length; i += 8192) result += String.fromCharCode(...bytes.subarray(i, i + 8192)); return result; }
 function pointerPacket(x, y, buttons) { const bytes = new Uint8Array(6); bytes[0] = 5; bytes[1] = buttons; const view = new DataView(bytes.buffer); view.setUint16(2, x); view.setUint16(4, y); return bytes; }
 
-export function Kvm({ session, active, overview, onClose }) {
+export function Kvm({ session,active,overview,away,windowButton,onClose }) {
   const {keyboardLayout,setKeyboardLayout}=usePreferences();
   const canvas = useRef(null), surface = useRef(null), controller = useRef(null);
   const keyboard=useRef(null);
@@ -29,7 +30,9 @@ export function Kvm({ session, active, overview, onClose }) {
   const [colorDepth, setColorDepth] = useState(()=>readPreference(depthKey)===8?8:16);
   const [decimation,setDecimation]=useState(null);
   const [failureCode,setFailureCode]=useState('');
-  const focus=useConsoleFocus(surface,active,overview);
+  const focus=useConsoleFocus(surface,active,overview,away);
+  const stats=useStreamStats(status);
+  useEffect(()=>{setInputEnabled(false);releaseInput()},[away]);
   const picture=usePictureSize(size,session.pictureKey,overview);
   const pointer = useRef({ x: 0, y: 0 }), pointerUsed = useRef(false);
   const recovery=useRecovery(status,failureCode,()=>setGeneration(n=>n+1));
@@ -45,9 +48,9 @@ export function Kvm({ session, active, overview, onClose }) {
   useEffect(() => {
     if (!inputAllowed) releaseInput();
     else canvas.current?.focus();
-    const release = () => releaseInput(); window.addEventListener('blur', release);
-    return () => window.removeEventListener('blur', release);
-  }, [inputAllowed]);
+    const release = () => releaseInput(); const win=surface.current.ownerDocument.defaultView;win.addEventListener('blur', release);
+    return () => win.removeEventListener('blur', release);
+  }, [inputAllowed,away]);
   useEffect(() => {
     if (!inputAllowed) return;
     const target = canvas.current;
@@ -60,7 +63,7 @@ export function Kvm({ session, active, overview, onClose }) {
     }
     target.addEventListener('wheel',wheel,{passive:false});
     return () => target.removeEventListener('wheel',wheel);
-  }, [inputAllowed]);
+  }, [inputAllowed,away]);
   useEffect(()=>{releaseInput();setKeyboardHint('')},[keyboardLayout]);
   useEffect(() => {
     const sessionId = crypto.randomUUID(); let disposed = false, handshake = '', bytesReceived = 0, updateTimer, captureTimer, captureSupported=false, dimensions='';
@@ -75,6 +78,16 @@ export function Kvm({ session, active, overview, onClose }) {
     const processor = new DataProcessor(comm, desktop);
     const sendBytes = bytes => window.amt.sendKvm(sessionId, bytes);
     desktop.onSend = comm.send;
+    // Count parsed RFB framebuffer update headers. A static desktop may legitimately send none.
+    const handler=processor.stateProcessorFac?.getProcessor(4);
+    if(handler?.processState){
+      const process=handler.processState.bind(handler);
+      handler.processState=acc=>{
+        const consumed=process(acc);
+        if(consumed>0&&acc.charCodeAt(0)===0)stats.counters.current.updates++;
+        return consumed;
+      };
+    }
     const canReadCapture=watchDecimation(processor,value=>{if(!disposed){clearTimeout(captureTimer);setDecimation(value)}});
     function queryCapture() {
       if(disposed||!captureSupported||!canReadCapture||desktop.state<4)return;
@@ -131,7 +144,7 @@ export function Kvm({ session, active, overview, onClose }) {
       if (event.sessionId !== sessionId) return;
       if (event.type === 'ready') { desktop.start(); setStatus('negotiating'); }
       else if (event.type === 'data') {
-        try { bytesReceived += event.data.length; receive(binaryText(event.data)); }
+        try { bytesReceived += event.data.length; stats.counters.current.bytes+=event.data.length; receive(binaryText(event.data)); }
         catch (error) { setError(error.message); setStatus('error'); void window.amt.stopKvm(sessionId); }
       } else if (event.type === 'error') { clearTimeout(captureTimer);setError(event.message); setFailureCode(event.code); setStatus('error'); }
       else if (event.type === 'closed') {
@@ -186,7 +199,8 @@ export function Kvm({ session, active, overview, onClose }) {
    <PictureSize value={picture.mode} onChange={picture.changeMode} disabled={status!=='connected'||!size} />
       <select className="quality-select" aria-label={t("Farbtiefe")} title={t("Bildqualität: Ein Wechsel der Farbtiefe verbindet die Sitzung neu.")} value={colorDepth} onChange={e => {const value=Number(e.target.value);writePreference(depthKey,value);setColorDepth(value)}}><option value={16}>{t("16 Bit · Farbe")}</option><option value={8}>{t("8 Bit · Sparsam")}</option></select>
       <label className="keyboard-select" title={t("Tastaturbelegung des Zielgeräts")}><Keyboard size={15}/><select aria-label={t("KVM-Tastaturbelegung")} value={keyboardLayout} onChange={e=>setKeyboardLayout(e.target.value)}>{keyboardOptions.map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}</select></label>
-      <button className={inputEnabled ? 'input-enabled' : ''} title={inputHint} onClick={() => { releaseInput(); setInputEnabled(!inputEnabled); }} disabled={status !== 'connected'||(session.device.permissions&&!session.device.permissions.includes('control'))}>{inputEnabled ? <MousePointer2 size={16} /> : <Eye size={16} />}{inputEnabled ? t("Steuerung beenden") : t("Tastatur & Maus aktivieren")}</button><button title={t("Strg + Alt + Entf senden")} onClick={specialKeys} disabled={!inputAllowed}><Keyboard size={16} /><span>{t("Strg Alt Entf")}</span></button><button title={t("Bild neu anfordern")} onClick={() => controller.current?.refresh()} disabled={status !== 'connected'}><RefreshCw size={16} /></button>{!overview&&focus.button}<button title={t("Vollbild")} onClick={() => document.fullscreenElement ? document.exitFullscreen() : surface.current.requestFullscreen()}><Maximize2 size={17} /></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17} /></button>
+      <button className={inputEnabled ? 'input-enabled' : ''} title={inputHint} onClick={() => { releaseInput(); setInputEnabled(!inputEnabled); }} disabled={status !== 'connected'||(session.device.permissions&&!session.device.permissions.includes('control'))}>{inputEnabled ? <MousePointer2 size={16} /> : <Eye size={16} />}{inputEnabled ? t("Steuerung beenden") : t("Tastatur & Maus aktivieren")}</button><button title={t("Strg + Alt + Entf senden")} onClick={specialKeys} disabled={!inputAllowed}><Keyboard size={16} /><span>{t("Strg Alt Entf")}</span></button><button title={t("Bild neu anfordern")} onClick={() => controller.current?.refresh()} disabled={status !== 'connected'}><RefreshCw size={16} /></button><ConsoleTools {...{session,active,overview,away,status}} sample={stats.sample} layout={keyboardLayout} screen={canvas} keyboard={keyboard} enabled={inputAllowed} release={releaseInput}/>
+      {!overview&&windowButton}{!overview&&focus.button}<button title={t("Vollbild")} onClick={() => surface.current.ownerDocument.fullscreenElement ? surface.current.ownerDocument.exitFullscreen() : surface.current.requestFullscreen()}><Maximize2 size={17} /></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17} /></button>
     </div></div>
     {active&&status==='error'&&['SESSION_BUSY','DEVICE_BUSY'].includes(failureCode)&&<DeviceSessions device={session.device} protocol="kvm"/>}
     {keyboardHint&&<div className="kvm-input-hint" role="status">{message(keyboardHint)}</div>}<div className={`kvm-surface kvm-picture-surface ${inputAllowed ? 'input-ready' : ''}`}>

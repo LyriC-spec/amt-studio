@@ -1,3 +1,4 @@
+import {ConsoleTools,useStreamStats} from './console-tools.jsx';
 import {useConsoleFocus} from './focus.jsx';
 import {useRecovery} from './recovery.jsx';
 import {readPreference,writePreference} from './personal.mjs';
@@ -12,21 +13,26 @@ import {Diagnostics,PictureSize,usePictureSize} from './kvm-view.jsx';
 import {DeviceSessions} from './device-status.jsx';
 import './jetkvm.css';
 
-export function JetKvm({session,active,overview,onClose}){
+export function JetKvm({session,active,overview,away,windowButton,onClose}){
  const surface=useRef(),video=useRef(),connection=useRef(),hid=useRef(),rpc=useRef(),keys=useRef(),pointer=useRef({x:0,y:0,used:false}),enabled=useRef(false);
  const [status,setStatus]=useState('connecting'),[error,setError]=useState(''),[input,setInput]=useState(false),[generation,setGeneration]=useState(0),[size,setSize]=useState(null),[version,setVersion]=useState('');
  const {keyboardLayout,setKeyboardLayout}=usePreferences();
- const focus=useConsoleFocus(surface,active,overview);
+ const focus=useConsoleFocus(surface,active,overview,away);
+  const stats=useStreamStats(status,connection);
+  useEffect(()=>{setInput(false);release();if(video.current?.srcObject)void video.current.play().catch(()=>{})},[away]);
   const picture=usePictureSize(size,session.pictureKey,overview);
  const [failureCode,setFailureCode]=useState('');
  const [toolsClient,setToolsClient]=useState(null),[transportId,setTransportId]=useState(''),[toolPanel,setToolPanel]=useState(null);
+ useEffect(()=>{
+   if(session.openTool){setInput(false);setToolPanel(session.openTool.tool)}
+ },[session.openTool]);
  const recovery=useRecovery(status,failureCode,()=>setGeneration(n=>n+1));
  useEffect(()=>{if(!active||overview){setInput(false);setToolPanel(null)}},[active,overview]);
  const send=bytes=>{if(hid.current?.readyState==='open'&&hid.current.bufferedAmount<65536)hid.current.send(bytes)};
  const release=()=>{keys.current?.release();if(pointer.current.used){send(jetPointer(pointer.current.x,pointer.current.y,0));pointer.current.used=false}};
  useEffect(()=>{enabled.current=input&&active&&!overview&&status==='connected';if(!enabled.current)release();else video.current?.focus()},[input,active,overview,status]);
  useEffect(()=>{release()},[keyboardLayout]);
- useEffect(()=>{const blur=()=>release();window.addEventListener('blur',blur);return()=>window.removeEventListener('blur',blur)},[]);
+ useEffect(()=>{const blur=()=>release();const win=surface.current.ownerDocument.defaultView;win.addEventListener('blur',blur);return()=>win.removeEventListener('blur',blur)},[away]);
  useEffect(()=>{
   let disposed=false,ended=false,started=false,queue=Promise.resolve(),candidates=[];const id=crypto.randomUUID();let pc,timer,keepalive,jetRpc;
   setTransportId(id);setToolsClient(null);
@@ -78,7 +84,8 @@ export function JetKvm({session,active,overview,onClose}){
    <button aria-expanded={toolPanel==='atx'} disabled={!toolsClient} onClick={()=>{release();setInput(false);setToolPanel(toolPanel==='atx'?null:'atx')}}><Power size={16}/>ATX</button>
    <button disabled={status!=='connected'} className={input?'input-enabled':''} title={input?t("Strg + Alt + Umschalt löst die Eingabe."):t("Nur ansehen. Hier klicken, um Tastatur und Maus freizugeben.")} onClick={()=>{release();setInput(!input)}}>{input?<MousePointer2 size={16}/>:<Eye size={16}/ >}{input?t("Steuerung beenden"):t("Tastatur & Maus aktivieren")}</button>
    <button title={t("Strg + Alt + Entf senden")} disabled={!input||status!=='connected'} onClick={()=>{for(const k of [224,226,76])send(new Uint8Array([5,k,1]));for(const k of [76,226,224])send(new Uint8Array([5,k,0]))}}><Keyboard size={16}/><span>{t("Strg Alt Entf")}</span></button>
-   {!overview&&focus.button}<button title={t("Vollbild")} onClick={()=>document.fullscreenElement?document.exitFullscreen():surface.current.requestFullscreen()}><Maximize2 size={17}/></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17}/></button>
+   <ConsoleTools {...{session,active,overview,away,status}} sample={stats.sample} layout={keyboardLayout} screen={video} keyboard={keys} enabled={input} release={release}/>
+      {!overview&&windowButton}{!overview&&focus.button}<button title={t("Vollbild")} onClick={()=>surface.current.ownerDocument.fullscreenElement?surface.current.ownerDocument.exitFullscreen():surface.current.requestFullscreen()}><Maximize2 size={17}/></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17}/></button>
   </div></div>
   {active&&status==='error'&&failureCode==='SESSION_BUSY'&&<DeviceSessions device={session.device} protocol="jetkvm"/>}
   <JetTools client={toolsClient} sessionId={transportId} device={session.device} panel={toolPanel} onClose={()=>setToolPanel(null)}/>

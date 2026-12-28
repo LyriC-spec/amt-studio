@@ -48,11 +48,11 @@ class Controller {
       const result=device.kind==='jetkvm'?await this.jetClient(device).authenticate():await this.ws(device,'inspect');
       this.device(this.user(context),p.id);
       const saved=this.store.recordInspection(device,fingerprint,result);
-      return {...result,checkedAt:saved.checkedAt};
+      return {...result,checkedAt:saved.checkedAt,...(device.certificate?{certificate:device.certificate}:{})};
     }
     else if(action==='details')return this.ws(this.device(user,p.id),'details');
     else if(action==='certificate'){const device=this.device(user,p.id,'manage');if(device.kind==='jetkvm'&&device.jetProtocol!=='https')throw new Error('Dieses JetKVM verwendet HTTP und hat kein TLS-Zertifikat.');return inspectCertificate(device)}
-    else if(action==='trust'){const device=this.device(user,p.id,'manage'),cert=await inspectCertificate(device);checkPin({fingerprint256:cert.fingerprint,valid_from:cert.validFrom,valid_to:cert.validTo},p.fingerprint);this.store.trust(p.id,cert.fingerprint);data={trusted:true,devices:this.list(user).devices}}
+    else if(action==='trust'){const device=this.device(user,p.id,'manage'),cert=await inspectCertificate(device);checkPin({fingerprint256:cert.fingerprint,valid_from:cert.validFrom,valid_to:cert.validTo},p.fingerprint);device.certificate={fingerprint:cert.fingerprint,validFrom:cert.validFrom,validTo:cert.validTo};this.store.trust(p.id,cert.fingerprint);data={trusted:true,devices:this.list(user).devices}}
     else if(action==='power')data=await this.ws(this.device(user,p.id,'power'),'power',p.action);
     else if(action==='boot')data=await this.ws(this.device(user,p.id,'boot'),'configureBoot',p);
     else if(action==='redirectionSettings')data=await this.ws(this.device(user,p.id,'manage'),'configureRedirection',p);

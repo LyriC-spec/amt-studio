@@ -26,6 +26,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
       const records=controller.store.save({name,kind:i%4===2?'jetkvm':'amt',username:'admin',
         password,host:'192.0.2.'+(10+i),groupId:group.id,group:group.name});
       controller.store.trust(records.at(-1).id,'ab'.repeat(32));
+      if(i===0)controller.store.get(records.at(-1).id).certificate={
+        fingerprint:'ab'.repeat(32),validFrom:new Date(Date.now()-86400000).toISOString(),validTo:new Date(Date.now()+86400000).toISOString()
+      };
     }
     const original=controller.action.bind(controller);
     controller.action=async(ctx,op,p)=>{
@@ -40,6 +43,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
     await page.locator('input[autocomplete=username]').fill('admin');
     await page.locator('input[type=password]').fill(password);
     await page.locator('.login-submit').click();
+    await expect(page.locator('.cert-notices').first()).toContainText('Zertifikat läuft bald ab');
     await button('Rack').click();
     await expect(page.locator('.loose-device')).toHaveCount(7);
     await page.getByLabel('Rack-Höhe').selectOption('10');
@@ -70,6 +74,18 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
     await page.reload();
     await expect(page.locator('.rack-server')).toHaveCount(6);
     await expect(page.locator('.rack-light.online').first()).toBeVisible();
+    await page.locator('.rack-face').filter({hasText:'Atlas'}).click();
+    await page.locator('.rack-custom summary').click();
+    await page.getByLabel(/Anzeigename/).fill('North 01');
+    await page.getByLabel('Status statt Adresse').check();
+    await page.getByLabel('HE anzeigen').uncheck();
+    await page.reload();
+    await expect(page.locator('.rack-units.no-units')).toContainText('North 01');
+    await page.locator('.rack-face').filter({hasText:'North 01'}).click();
+    await page.locator('.rack-custom summary').click();
+    await page.getByLabel(/Anzeigename/).fill('');
+    await page.getByLabel('HE anzeigen').check();
+    await page.getByLabel('Status statt Adresse').uncheck();
     for(const design of ['serein','orbit','luma']){
       for(const mode of ['light','dark']){
         await page.evaluate(([d,m])=>{localStorage.setItem('amt-design',d);localStorage.setItem('amt-theme',m)},[design,mode]);

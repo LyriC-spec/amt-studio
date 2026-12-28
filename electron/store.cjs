@@ -12,7 +12,7 @@ class Store {
   save(input) {
     const valid = validateDevice(input), old = this.devices.find(d => d.id === valid.id);
     const sameIdentity = old && old.host === valid.host && old.username === valid.username && (old.kind || 'amt') === valid.kind && old.jetProtocol === valid.jetProtocol && old.jetPort === valid.jetPort;
-    const record = { ...valid, note: old?.note, groupId:input.groupId||old?.groupId, ...(sameIdentity ? { fingerprint: old.fingerprint, encryptedPassword: old.encryptedPassword, lastInspection: old.lastInspection } : {}) };
+    const record = { ...valid, note: old?.note, ...(old?.systemId?{systemId:old.systemId}:{}), groupId:input.groupId||old?.groupId, ...(sameIdentity ? { fingerprint: old.fingerprint, certificate:old.certificate, encryptedPassword: old.encryptedPassword, lastInspection: old.lastInspection } : {}) };
     if (!sameIdentity) this.sessionPasswords.delete(valid.id);
     if (input.password) {
       if (typeof input.password !== 'string' || input.password.length > 256) throw new Error('Kennwort ist ungültig.');

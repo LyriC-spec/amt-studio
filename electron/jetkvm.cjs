@@ -3,7 +3,7 @@ const https = require('node:https');
 const net = require('node:net');
 const {EventEmitter} = require('node:events');
 const {WebSocket} = require('ws');
-const {checkPin,codedError} = require('./security.cjs');
+const {checkPin,codedError,rememberCertificate} = require('./security.cjs');
 
 // Fixed local API routes only. Neither device cookies nor raw device responses
 // are exposed through the team API. No redirects or cloud/STUN servers.
@@ -24,7 +24,7 @@ class JetClient {
         res.on('error',reject);res.on('end',()=>{clearTimeout(timer);let data;try{data=JSON.parse(Buffer.concat(chunks).toString())}catch{}resolve({status:res.statusCode,data,cookies:res.headers['set-cookie']||[]})});
       });
       // Pin before writing credentials (waiting on secureConnect, not on response).
-      req.on('socket',socket=>{if(this.device.jetProtocol==='https')socket.once('secureConnect',()=>{try{if(this.device.fingerprint)checkPin(socket.getPeerCertificate(),this.device.fingerprint);req.end(payload)}catch(e){req.destroy(e)}});else req.end(payload)});
+      req.on('socket',socket=>{if(this.device.jetProtocol==='https')socket.once('secureConnect',()=>{try{const cert=socket.getPeerCertificate();rememberCertificate(this.device,cert);if(this.device.fingerprint)checkPin(cert,this.device.fingerprint);req.end(payload)}catch(e){req.destroy(e)}});else req.end(payload)});
       const timer=setTimeout(()=>req.destroy(codedError('JetKVM antwortet nicht.','ETIMEDOUT')),10000);
       req.on('error',e=>{clearTimeout(timer);reject(e)});
     });

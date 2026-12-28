@@ -1,6 +1,7 @@
 import React from 'react';
 import {Maximize2,Columns2,Grid2X2,Monitor} from 'lucide-react';
 import {t} from './i18n.mjs';
+import {WindowPanel} from './window-panel.jsx';
 import {Kvm} from './remote.jsx';
 import {JetKvm} from './jetkvm.jsx';
 import {Sol} from './sol.jsx';
@@ -26,7 +27,8 @@ export function SessionGrid({sessions,selected,visible,count,close,focus,devices
         {overview&&active&&<button className="screen-focus" onClick={()=>focus(s.id)} title={t('Einzelansicht')}>
           <strong>{s.device.name}</strong><span>{s.device.host}</span><Maximize2 size={15}/>
         </button>}
-        <Panel session={s} active={active} overview={overview} onClose={()=>close(s.id)}/>
+         {s.protocol==='sol'?<Panel session={s} active={active} overview={overview} onClose={()=>close(s.id)}/>:
+          <WindowPanel Panel={Panel} session={s} active={active} overview={overview} onClose={()=>close(s.id)}/>}
       </div>;
     })}
     {overview&&shown.length<count&&<div className="screen-placeholder">

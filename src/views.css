@@ -192,7 +192,7 @@ html:has(.focus-panel),body:has(.focus-panel){overflow:hidden}
 }
 .focus-panel:has(.input-enabled) .focus-handle{box-shadow:inset 0 -3px #efa951}
 .focus-panel.tools-shown .focus-handle,.focus-panel:has(.kvm-toolbar:hover,.kvm-toolbar:focus-within) .focus-handle{visibility:hidden}
-.focus-panel:has(.kvm-diagnostics,.jet-controls [aria-expanded=true],.device-sessions)>.kvm-toolbar{position:relative;transform:none!important}
+.focus-panel:has(.kvm-diagnostics,.console-drawer,.jet-controls [aria-expanded=true],.device-sessions)>.kvm-toolbar{position:relative;transform:none!important}
 @media(prefers-reduced-motion:reduce){.focus-panel>.kvm-toolbar{transition:none}}
 
 

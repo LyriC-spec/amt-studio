@@ -8,15 +8,19 @@ Manage devices, open remote consoles and share access with your team. AMT Studio
 
 ![AMT Studio in the Orbit dark design, showing fictional devices](docs/images/orbit-dark.png)
 
-> Early community release, version 0.3.5. Use on a trusted management network or VPN. Hardware support depends on device firmware and provisioning. This is an independent project, not affiliated with Intel or JetKVM.
+> Early community release, version 0.3.6. Use on a trusted management network or VPN. Hardware support depends on device firmware and provisioning. This is an independent project, not affiliated with Intel or JetKVM.
 
-## New in 0.3.5
+[Planning for 0.4.0](docs/ROADMAP-0.4.md)
 
-- Under **Devices**, switch between **Standard**, **Compact** and **Rack**. The browser remembers the view for each account.
-- Each group has a shared rack. Managers can choose a height of 1–48U and place devices of 1–8U by dragging or by selecting the bottom unit. **Fill empty slots** assigns one unit per unplaced device, starting at the bottom. Removing a device from a rack keeps it in the inventory. If someone else saves first, reload the rack before editing again.
-- **Compact** keeps search, filters, favorites and a direct KVM button. Select a column heading to sort, or a device name to open its details.
-- In a single Intel AMT or JetKVM session, use **Focus mode** to hide navigation without reconnecting. Move the pointer to the top edge or tap the arrow to reveal the toolbar. Esc exits focus mode locally. Focus mode preserves the current input setting.
-- Serein, Luma and Orbit have distinct controls, dashboard styling and row spacing in light and dark mode.
+## New in 0.3.6
+
+- Press **Ctrl+K** or **Cmd+K** to find a device by name, address, protocol or group. Use the arrow keys and Enter to open KVM. Right-click a device for permitted actions including SOL, media and power controls.
+- Move the running console to a second window and dock it again without reconnecting. Input switches to view only on each move. Save a PNG at the incoming resolution, independent of zoom.
+- **KVM tools** shows traffic and AMT display updates or JetKVM video statistics. A static desktop may produce zero updates. Enable keyboard and mouse to preview clipboard text or a shortcut, then review and confirm the target. Each newline sends Enter. Use a matching German or US keyboard layout. Check Caps Lock and dead keys on the target.
+- Save up to 32 named text or shortcut macros per account in this browser. **Macros are unencrypted. Never save credentials.**
+- Devices warn about changed certificates and expiry within 30 days when TLS information is available. Verify the fingerprint independently before trusting any replacement.
+- Customize rack labels, unit numbers, status and density for your browser. The shared placement stays the same.
+- Administrators can [back up and restore team data](UPDATE.md#team-backup) including the media library.
 
 [Luma rack preview](docs/images/rack-luma-dark.png) · [Orbit compact view](docs/images/compact-orbit-dark.png) (sample inventory, German interface)
 
