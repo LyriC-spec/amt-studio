@@ -8,16 +8,17 @@ Manage devices, open remote consoles and share access with your team. AMT Studio
 
 ![AMT Studio in the Orbit dark design, showing fictional devices](docs/images/orbit-dark.png)
 
-> Early community release, version 0.3.4. Use on a trusted management network or VPN. Hardware support depends on device firmware and provisioning. This is an independent project, not affiliated with Intel or JetKVM.
+> Early community release, version 0.3.5. Use on a trusted management network or VPN. Hardware support depends on device firmware and provisioning. This is an independent project, not affiliated with Intel or JetKVM.
 
-## New in 0.3.4
+## New in 0.3.5
 
-- Open **Dashboard** for current checks, failures, groups, favorites and the number of open console tabs. Unchecked devices are shown separately.
-- Open a KVM session and select **2× KVM** or **4× KVM**. Add devices using the selector. Select a screen header for single view. Multi-view disables input and fits each picture.
-- After an unexpected network drop, a previously connected console can retry after 2, 5 and 10 seconds. Disable this in Settings. Input stays off. Manual stops, occupied consoles and authentication or certificate errors do not trigger retries. SOL and media sessions are not resumed.
-- Zoom, scroll position and AMT color depth are saved per device and user in this browser. Starred devices appear first.
-- Users with management rights can edit a shared note in device details. Anyone with access to the device can read it. Never store secrets there.
-- **KVM diagnostics** shows the connection type, resolution and available stream details. AMT Studio repeats the pixel reduction query if needed. Unknown means the device did not provide a usable value.
+- Under **Devices**, switch between **Standard**, **Compact** and **Rack**. The browser remembers the view for each account.
+- Each group has a shared rack. Managers can choose a height of 1–48U and place devices of 1–8U by dragging or by selecting the bottom unit. **Fill empty slots** assigns one unit per unplaced device, starting at the bottom. Removing a device from a rack keeps it in the inventory. If someone else saves first, reload the rack before editing again.
+- **Compact** keeps search, filters, favorites and a direct KVM button. Select a column heading to sort, or a device name to open its details.
+- In a single Intel AMT or JetKVM session, use **Focus mode** to hide navigation without reconnecting. Move the pointer to the top edge or tap the arrow to reveal the toolbar. Esc exits focus mode locally. Focus mode preserves the current input setting.
+- Serein, Luma and Orbit have distinct controls, dashboard styling and row spacing in light and dark mode.
+
+[Luma rack preview](docs/images/rack-luma-dark.png) · [Orbit compact view](docs/images/compact-orbit-dark.png) (sample inventory, German interface)
 
 ## What it does
 

@@ -87,3 +87,44 @@ test('AMT forwards the socket close reason but not a manual stop as a disconnect
     assert.equal(controller.sessions.size,0);
   }
 });
+
+test('Shared rack: separate logins, stale revisions, access control, rename and group moves',async t=>{
+  const directory=temp(t),service=createServer({directory});
+  const {port}=await service.listen(0);
+  const clients=Array.from({length:3},()=>new TeamClient('http://127.0.0.1:'+port,null,()=>{}));
+  const [admin,manager,viewer]=clients;
+  t.after(async()=>{for(const client of clients)await client.logout();await service.close()});
+  await admin.setup(fs.readFileSync(service.identity.setupFile,'utf8'),'admin',password);
+  await admin.login('admin',password);
+  const group=await admin.action('groupsSave',{name:'Lab'}),groupId=group.id;
+  const other=await admin.action('groupsSave',{name:'Office'});
+  for(const [client,role] of [[manager,'manager'],[viewer,'viewer']]){
+    await admin.action('usersSave',{username:role,password,role:'member',grants:[{groupId,role}]});
+    await client.login(role,password);
+  }
+  await admin.action('save',{name:'Atlas',host:'192.0.2.1',username:'admin',groupId,password});
+  const {devices,groups}=await manager.action('list');
+  assert.equal(groups.length,1);
+  const id=devices[0].id;
+  const update={groupId,height:12,revision:groups[0].rack?.revision??null,slots:[{id,unit:10,size:3}]};
+  const rack=await admin.action('saveRack',update);
+  await assert.rejects(manager.action('saveRack',update),/neu laden/);
+  const fresh=(await viewer.action('list')).groups[0].rack;
+  assert.deepEqual(fresh,rack);
+  await assert.rejects(viewer.action('saveRack',{groupId,...fresh}),/Berechtigungen/);
+  await assert.rejects(manager.action('saveRack',{...update,groupId:other.id}),/Berechtigungen/);
+  await assert.rejects(admin.action('saveRack',{...update,groupId:other.id}),/Geräteauswahl/);
+  const resized=await manager.action('saveRack',{groupId,...fresh,height:20});
+  await admin.action('groupsSave',{...group,name:'Studio'});
+  assert.deepEqual((await manager.action('list')).groups[0].rack,resized);
+  const restored=new Controller(new Store(directory,new Vault(directory)));
+  assert.deepEqual(restored.groups.get(groupId).rack,resized);
+  restored.close();
+  await admin.action('groupsAssign',{ids:[id],groupId:other.id});
+  const emptied=(await manager.action('list')).groups[0].rack;
+  assert.deepEqual(emptied.slots,[]);
+  assert.notEqual(emptied.revision,resized.revision);
+  await admin.action('saveRack',{...update,groupId:other.id});
+  await admin.action('remove',{id});
+  assert.deepEqual((await admin.action('list')).groups.find(g=>g.id===other.id).rack.slots,[]);
+});

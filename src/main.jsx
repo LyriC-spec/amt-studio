@@ -24,6 +24,9 @@ import './layouts.css';
 import './scale.css';
 import './kvm-toolbar.css';
 import './studio.css';
+import './views.css';
+import {FleetViews,CompactList} from './fleet-views.jsx';
+import {RackView} from './rack.jsx';
 
 const desktop = Boolean(window.amt);
 const browser=Boolean(window.amt?.browser);
@@ -85,6 +88,28 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [groups,setGroups]=useState([]),[user,setUser]=useState(null),[workspace,setWorkspace]=useState({mode:browser?'team':'local',browser});
   const [viewCount,setViewCount]=useState(1);
+  const rackKey=personalKey(user,'rack');
+  const [rackChoice,setRackChoice]=useState({});
+  const rackId=rackChoice.key===rackKey?rackChoice.id:readPreference(rackKey).groupId;
+  function pickRack(id){
+    setRackChoice({key:rackKey,id});
+    writePreference(rackKey,{groupId:id});
+  }
+  const viewKey=personalKey(user,'fleetView');
+  const [layout,setLayout]=useState({});
+  const view=layout.key===viewKey?layout.value:'standard';
+  useEffect(()=>{
+    const value=readPreference(viewKey);
+    setLayout({key:viewKey,value:['rack','compact'].includes(value)?value:'standard'});
+  },[viewKey]);
+  function changeView(value){
+    setLayout({key:viewKey,value});
+    if(!writePreference(viewKey,value))setToast(t('Browser konnte die Auswahl nicht speichern.'));
+  }
+  function details(d){
+    setSelected(d.id);setSearch('');setFilter('all');changeView('standard');
+    requestAnimationFrame(()=>document.querySelector('.details')?.scrollIntoView({block:'center'}));
+  }
   const favoriteKey=personalKey(user,'favorites');
   const [pins,setPins]=useState({});
   const favorites=pins.key===favoriteKey?pins.ids:[];
@@ -155,9 +180,9 @@ function App() {
     reschedulePolling.current?.();
   }, [refreshSeconds]);
   useEffect(() => {
-    const shortcut = event => { if (page === 'devices' && !form && event.key === '/' && !['INPUT','TEXTAREA'].includes(event.target.tagName)) { event.preventDefault(); searchInput.current?.focus(); } };
+    const shortcut = event => { if (page === 'devices' && view!=='rack' && !form && event.key === '/' && !['INPUT','TEXTAREA'].includes(event.target.tagName)) { event.preventDefault(); searchInput.current?.focus(); } };
     window.addEventListener('keydown', shortcut); return () => window.removeEventListener('keydown', shortcut);
-  }, [page, form]);
+  }, [page, form,view]);
   const current = devices.find(d => d.id === selected) || devices[0];
   const currentInfo = info[current?.id] || { state: 'unknown' };
   const visible = devices.filter(d => `${d.name} ${d.host} ${d.group}`.toLowerCase().includes(search.toLowerCase()) && (filter === 'all' || (filter==='favorites'&&favorites.includes(d.id)) || (filter === 'online' && info[d.id]?.state === 'online') || (filter === 'check' && info[d.id]?.state !== 'online'))).sort((a,b)=>Number(favorites.includes(b.id))-Number(favorites.includes(a.id)));
@@ -239,7 +264,9 @@ function App() {
         <button className={page === 'settings' ? 'active' : ''} onClick={() => setPage('settings')}><Settings2 size={18} />{t("Einstellungen")}</button>
       </nav>
       <span className="nav-label groups-label">{t("GERÄTEGRUPPEN")}</span>
-      {[...new Set(devices.map(d => d.group))].map(group => <button className="group-link" key={group} onClick={() => { setPage('devices'); setSearch(group); }}><Folder size={15} />{group}<span>{devices.filter(d => d.group === group).length}</span></button>)}
+      {[...new Set(devices.map(d => d.group))].map(group => <button className="group-link" key={group} onClick={() => { setPage('devices');
+        if(view==='rack')pickRack(groups.find(g=>g.name===group)?.id);
+        else{setFilter('all');setSearch(group)} }}><Folder size={15} />{group}<span>{devices.filter(d => d.group === group).length}</span></button>)}
       <div className="sidebar-bottom"><div className="local-note"><div className="local-dot" /><div>{workspace.mode==='team'?t("Teamserver"):t("Lokaler Workspace")}<small>{workspace.mode==='team'?t("Gemeinsame Verwaltung"):t("Ohne Cloud-Konto")}</small></div><ShieldCheck size={17} /></div><div className="sidebar-footer"><span>AMT Studio <b>{version}</b></span><AppearanceButton/><IconButton icon={theme === 'dark' ? Sun : Moon} title={theme === 'dark' ? t("Hellen Modus aktivieren") : t("Dunklen Modus aktivieren")} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} /></div></div>
     </aside>
     <main>
@@ -247,24 +274,32 @@ function App() {
       {page==='team'&&browser&&<div className="page-content"><div className="page-heading"><div><div className="eyebrow">{t("GEMEINSAM VERBUNDEN")}</div><h1>{t("Ein Ort für dein Team.")}</h1><p>{t("Dein AMT-Workspace läuft vollständig auf deinem eigenen Server.")}</p></div></div><BrowserAccount user={user}/></div>}
       {['groups','media','advanced','users','team','audit'].includes(page)&&!(page==='team'&&browser)&&<WorkspacePage key={page} page={page} devices={['advanced','media'].includes(page)?devices.filter(d=>d.kind!=='jetkvm'):devices} groups={groups} user={user} workspace={workspace} onRefresh={refreshList} onWorkspace={refreshWorkspace} onNotice={setToast} onOpenSol={device=>connect(device,'sol')}/>}
       {page==='dashboard'&&<Dashboard devices={devices} info={info} favorites={favorites} toggle={toggle} sessions={sessions} user={user}
-        check={()=>void checkAll()} busy={checkingAll} connect={connect} open={(d,group)=>{setSelected(d?.id||null);setFilter('all');setSearch(group||'');setPage('devices')}}/>}
-      {page === 'devices' && <div className="page-content fleet-page">
-        <div className="page-heading"><div><div className="eyebrow">{design==='orbit'?t("SYSTEMÜBERSICHT / REMOTE KVM"):design==='luma'?t("DEIN TEAM. DEINE SYSTEME."):t("DEINE INFRASTRUKTUR. DEINE KONTROLLE.")}</div><h1>{design==='orbit'?t("Systeme & Verbindungen."):design==='luma'?t("Raum für deine Systeme."):t("Alles im Blick.")}</h1><p>{t("Deine Geräte verwalten. Auch wenn das Betriebssystem nicht läuft.")}</p></div><Button icon={Plus} variant="primary" onClick={() => setForm({})}>{t("Gerät hinzufügen")}</Button></div>
-        <div className="metrics"><div className="metric"><span>{t("Verwaltete Geräte")}<Server size={18} /></span><strong>{String(devices.length).padStart(2, '0')}</strong><small>{t("In deinem Workspace")}</small></div><div className="metric"><span>{t("Erreichbar")}<Activity size={18} /></span><strong>{String(reachable).padStart(2, '0')}<i className="metric-dot" /></strong><small>{desktop ? t("Durch Anmeldung geprüft") : t("Beispielstatus · Vorschau")}</small></div><div className="metric"><span>KVM & SOL<Monitor size={18} /></span><strong>{String(sessions.length).padStart(2, '0')}</strong><small>{sessions.length ? t("Geöffnete Sitzungstabs") : t("Bereit, wenn du es bist")}</small></div><div className="metric subtle-metric"><span>{t("Verbindungsweg")}<ShieldCheck size={18} /></span><strong className="tls-value">TLS <span>1.2+</span></strong><small>{t("Direkt im Netzwerk oder VPN")}</small></div></div>
+        check={()=>void checkAll()} busy={checkingAll} connect={connect} open={(d,group)=>{if(d||view==='rack')changeView('standard');setSelected(d?.id||null);setFilter('all');setSearch(group||'');setPage('devices')}}/>}
+      {page === 'devices' && <div className="page-content fleet-page" data-view={view}>
+        <div className="page-heading"><div><div className="eyebrow">{design==='orbit'?t("SYSTEMÜBERSICHT / REMOTE KVM"):design==='luma'?t("DEIN TEAM. DEINE SYSTEME."):t("DEINE INFRASTRUKTUR. DEINE KONTROLLE.")}</div><h1>{view==='rack'?t('Virtuelles Rack'):view==='compact'?t('Kompaktansicht'):design==='orbit'?t("Systeme & Verbindungen."):design==='luma'?t("Raum für deine Systeme."):t("Alles im Blick.")}</h1><p>{view!=='standard'?t`${reachable} von ${devices.length} Geräten erreichbar`:t("Deine Geräte verwalten. Auch wenn das Betriebssystem nicht läuft.")}</p></div><Button icon={Plus} variant="primary" onClick={() => setForm({})}>{t("Gerät hinzufügen")}</Button></div>
+        <FleetViews view={view} change={changeView}/>
+        {view==='standard'&&<div className="metrics"><div className="metric"><span>{t("Verwaltete Geräte")}<Server size={18} /></span><strong>{String(devices.length).padStart(2, '0')}</strong><small>{t("In deinem Workspace")}</small></div><div className="metric"><span>{t("Erreichbar")}<Activity size={18} /></span><strong>{String(reachable).padStart(2, '0')}<i className="metric-dot" /></strong><small>{desktop ? t("Durch Anmeldung geprüft") : t("Beispielstatus · Vorschau")}</small></div><div className="metric"><span>KVM & SOL<Monitor size={18} /></span><strong>{String(sessions.length).padStart(2, '0')}</strong><small>{sessions.length ? t("Geöffnete Sitzungstabs") : t("Bereit, wenn du es bist")}</small></div><div className="metric subtle-metric"><span>{t("Verbindungsweg")}<ShieldCheck size={18} /></span><strong className="tls-value">TLS <span>1.2+</span></strong><small>{t("Direkt im Netzwerk oder VPN")}</small></div></div>
+        }
+        {view==='rack'?<RackView {...{groups,devices,user,info,connect,details,rackId,pickRack}} refresh={refreshList}
+          onUpdate={(id,rack)=>setGroups(old=>old.map(g=>g.id===id?{...g,rack}:g))}/>:
         <div className="devices-layout"><section className="device-section"><div className="section-toolbar"><div className="tabs">{[['all', t('Alle Geräte')], ['favorites',t('Favoriten')], ['online', t('Erreichbar')], ['check', t('Zu prüfen')]].map(([f,label]) => <button className={filter === f ? 'selected' : ''} key={f} onClick={() => setFilter(f)}>{label}{f === 'all' && <span>{devices.length}</span>}</button>)}</div><IconButton icon={RefreshCw} title={t("Alle Geräte prüfen")} onClick={() => void checkAll()} disabled={checkingAll || !devices.length} /></div>
           <div className="search-row"><Search size={17} /><input ref={searchInput} aria-label={t("Geräte suchen")} placeholder={t("Name, IP-Adresse oder Gruppe suchen …")} value={search} onChange={e => setSearch(e.target.value)} /><kbd>/</kbd></div>
+          {view==='compact'?<CompactList devices={visible} {...{info,favorites,toggle,details,connect,user,Badge}}/>:<>
           <div className="list-head"><span>{t("GERÄT")}</span><span>STATUS</span><span>{t("VERBINDUNG")}</span></div>
           <div className="device-list">{visible.map((device,index)=><DeviceEntry key={device.id} device={device} index={index} selected={current?.id===device.id} info={info[device.id]} design={design} favorite={favorites.includes(device.id)} toggle={toggle} onSelect={()=>setSelected(device.id)} onConnect={()=>connect(device)}/>)}</div>
+          </>}
           {!visible.length && <div className="empty-list"><Server size={30} /><h3>{devices.length ? t("Kein passendes Gerät") : t("Dein erstes Gerät wartet.")}</h3><p>{devices.length ? t("Passe die Suche oder den Filter an.") : t("Füge ein Intel-AMT-Gerät oder JetKVM hinzu, um loszulegen.")}</p>{!devices.length && <Button icon={Plus} onClick={() => setForm({})}>{t("Gerät hinzufügen")}</Button>}</div>}
           <div className="list-footer"><span>{t`${visible.length} von ${devices.length} Geräten`}</span><span><span className="tiny-dot" />{checkingAll ? t("Geräte werden geprüft …") : browser ? refreshSeconds ? t`Automatisch alle ${refreshSeconds} Sekunden` : t("Automatik aus · Prüfung bei Anmeldung") : t("Status wird auf Anfrage geprüft")}</span></div>
+          {view==='standard'&&<>
           <div className="workflow-note"><div className="note-symbol"><Monitor size={24} /></div><div><h3>{t("Der direkte Weg zu deinem System.")}</h3><p>{t("Bildschirm, Tastatur und Maus über Intel AMT oder JetKVM. Keine Installation auf dem Zielgerät nötig.")}</p></div><ArrowUpRight size={24} /></div>
           <section className="activity-preview"><div className="section-title"><h2>{t("Letzte Aktivität")}</h2><button onClick={() => setPage('activity')}>{t("Alle anzeigen ")}<ChevronRight size={14} /></button></div>{activity.length ? activity.slice(0, 3).map(a => <div className="activity-line" key={a.id}><span className={`event-icon ${a.type}`}>{a.type === 'error' ? <CircleHelp size={14} /> : <Check size={14} />}</span><span>{message(a.text)}</span><time>{prettyTime(a.at)}</time></div>) : <div className="activity-empty"><Activity size={17} /><span>{t("Hier erscheinen deine Verbindungs- und Verwaltungsaktionen.")}</span></div>}</section>
+          </>}
         </section>
-        <aside className="details">{current?.kind==='jetkvm'?<JetDetails device={current} info={currentInfo} user={user} onEdit={()=>setForm(current)} onRemove={()=>removeDevice(current)} onConnect={()=>connect(current)} onInspect={()=>inspect(current)} onTrust={()=>trust(current)}/>:current ? <><div className="details-top"><span>{t("GERÄTEDETAILS")}</span><div><Button icon={Settings2} className="device-edit-button" aria-label={t("Gerät bearbeiten")} disabled={current.permissions&&!current.permissions.includes('manage')} onClick={() => setForm(current)}>{t("Bearbeiten")}</Button><IconButton icon={Trash2} title={t("Gerät entfernen")} onClick={() => removeDevice(current)} /></div></div><div className="device-illustration"><div className="device-glow" /><div className="tower"><div className="tower-side" /><div className="tower-front"><div className="tower-slots" /><div className="tower-line" /><span>AMT</span><div className="tower-ports"><i /><i /><b /></div></div></div><span className="illustration-chip"><Cpu size={12} />vPro / AMT</span></div><div className="detail-name"><h2>{current.name}</h2><span>{current.host}</span></div><div className="detail-status"><Badge state={currentInfo.state} /><span>{prettySnapshot(currentInfo.checkedAt)}</span></div><Button icon={Monitor} variant="primary wide" onClick={() => connect(current)}>{t("KVM öffnen")}<ArrowUpRight size={16} /></Button><Button icon={TerminalSquare} className="wide sol-open" disabled={current.permissions&&!current.permissions.includes('sol')} onClick={()=>connect(current,'sol')}>{t("SOL-Konsole öffnen")}</Button><div className="detail-actions"><Button icon={RefreshCw} onClick={() => inspect(current)} disabled={currentInfo.state === 'checking'}>{t("Prüfen")}</Button><Button icon={Power} onClick={() => power(current, 'on')} disabled={busy}>{t("Einschalten")}</Button></div>
+        {view==='standard'&&<aside className="details">{current?.kind==='jetkvm'?<JetDetails device={current} info={currentInfo} user={user} onEdit={()=>setForm(current)} onRemove={()=>removeDevice(current)} onConnect={()=>connect(current)} onInspect={()=>inspect(current)} onTrust={()=>trust(current)}/>:current ? <><div className="details-top"><span>{t("GERÄTEDETAILS")}</span><div><Button icon={Settings2} className="device-edit-button" aria-label={t("Gerät bearbeiten")} disabled={current.permissions&&!current.permissions.includes('manage')} onClick={() => setForm(current)}>{t("Bearbeiten")}</Button><IconButton icon={Trash2} title={t("Gerät entfernen")} onClick={() => removeDevice(current)} /></div></div><div className="device-illustration"><div className="device-glow" /><div className="tower"><div className="tower-side" /><div className="tower-front"><div className="tower-slots" /><div className="tower-line" /><span>AMT</span><div className="tower-ports"><i /><i /><b /></div></div></div><span className="illustration-chip"><Cpu size={12} />vPro / AMT</span></div><div className="detail-name"><h2>{current.name}</h2><span>{current.host}</span></div><div className="detail-status"><Badge state={currentInfo.state} /><span>{prettySnapshot(currentInfo.checkedAt)}</span></div><Button icon={Monitor} variant="primary wide" onClick={() => connect(current)}>{t("KVM öffnen")}<ArrowUpRight size={16} /></Button><Button icon={TerminalSquare} className="wide sol-open" disabled={current.permissions&&!current.permissions.includes('sol')} onClick={()=>connect(current,'sol')}>{t("SOL-Konsole öffnen")}</Button><div className="detail-actions"><Button icon={RefreshCw} onClick={() => inspect(current)} disabled={currentInfo.state === 'checking'}>{t("Prüfen")}</Button><Button icon={Power} onClick={() => power(current, 'on')} disabled={busy}>{t("Einschalten")}</Button></div>
           <DeviceDiagnosis info={currentInfo} device={current}/>
           {currentInfo.checkedAt&&currentInfo.state!=='online'&&<div className="snapshot-note"><ClockSnapshot/><span>{t("Gespeicherter Stand vom ")}{prettySnapshot(currentInfo.checkedAt)}. {currentInfo.state==='checking'?t("Wird gerade aktualisiert …"):t("Mit „Prüfen“ aktualisieren.")}</span></div>}
           <div className="detail-grid"><span>Hostname</span><strong>{(desktop ? currentInfo.hostName : t(currentInfo.hostName || "")) || t("Noch nicht ermittelt")}</strong><span>Firmware</span><strong>{currentInfo.firmware ? `Intel AMT ${currentInfo.firmware}` : t("Noch nicht ermittelt")}</strong><span>{t("Betriebszustand")}</span><strong>{currentInfo.powerState === '2' ? t("Eingeschaltet") : currentInfo.powerState === '8' ? t("Ausgeschaltet") : t("Unbekannt")}</strong><span>{t("KVM im MEBx")}</span><strong className={currentInfo.kvm?.EnabledByMEBx === 'true' ? 'positive' : ''}>{currentInfo.kvm?.EnabledByMEBx === 'true' ? t("Aktiviert") : currentInfo.kvm?.EnabledByMEBx === 'false' ? t("Deaktiviert") : t("Noch nicht ermittelt")}</strong><span>{t("Benutzer")}</span><strong>{current.username}</strong></div>
-          <div className="certificate-card"><ShieldCheck size={19} /><div><strong>{current.fingerprint ? t("Zertifikat gespeichert") : t("Zertifikat prüfen")}</strong><span>{current.fingerprint ? t("SHA-256-Fingerabdruck hinterlegt") : t("Identität vor der Verbindung bestätigen")}</span></div><button onClick={() => trust(current)} disabled={busy} title={t("Zertifikat prüfen")}><ChevronRight size={18} /></button></div><div className="power-actions"><button onClick={() => power(current, 'restart')} disabled={busy}>{t("Neu starten")}</button><span>·</span><button onClick={() => power(current, 'off')} disabled={busy}>{t("Ausschalten")}</button></div></> : <div className="detail-placeholder"><Monitor size={36} /><p>{t("Deine Gerätedetails erscheinen hier.")}</p></div>}{current&&<DeviceNote key={current.id} device={current} onSaved={note=>setDevices(old=>old.map(d=>d.id===current.id?{...d,note}:d))}/>}{desktop&&current&&(current.kind!=='jetkvm'||user?.role==='admin')&&<DeviceSessions key={current.id} device={current}/>}</aside></div>
+          <div className="certificate-card"><ShieldCheck size={19} /><div><strong>{current.fingerprint ? t("Zertifikat gespeichert") : t("Zertifikat prüfen")}</strong><span>{current.fingerprint ? t("SHA-256-Fingerabdruck hinterlegt") : t("Identität vor der Verbindung bestätigen")}</span></div><button onClick={() => trust(current)} disabled={busy} title={t("Zertifikat prüfen")}><ChevronRight size={18} /></button></div><div className="power-actions"><button onClick={() => power(current, 'restart')} disabled={busy}>{t("Neu starten")}</button><span>·</span><button onClick={() => power(current, 'off')} disabled={busy}>{t("Ausschalten")}</button></div></> : <div className="detail-placeholder"><Monitor size={36} /><p>{t("Deine Gerätedetails erscheinen hier.")}</p></div>}{current&&<DeviceNote key={current.id} device={current} onSaved={note=>setDevices(old=>old.map(d=>d.id===current.id?{...d,note}:d))}/>}{desktop&&current&&(current.kind!=='jetkvm'||user?.role==='admin')&&<DeviceSessions key={current.id} device={current}/>}</aside>}</div>}
       </div>}
       <div className="session-page" style={{ display: page === 'sessions' ? 'flex' : 'none' }}><div className="session-heading"><div><div className="eyebrow">{t("KVM & SERIELLE KONSOLE")}</div><h1>{t("Direkt am Gerät.")}</h1></div> {sessions.some(s=>s.protocol!=='sol')&&<ViewMode count={viewCount} change={n=>{
         if(n>1&&sessions.find(s=>s.id===activeSession)?.protocol==='sol')setActiveSession(sessions.find(s=>s.protocol!=='sol').id);

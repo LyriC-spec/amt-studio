@@ -48,6 +48,11 @@ const root=path.join(__dirname,'..'),directory=fs.mkdtempSync(path.join(os.tmpdi
   await expect(page.locator('.device-row')).toHaveCount(1);await expect(page.getByRole('button',{name:'SOL-Konsole öffnen',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Prüfen',exact:true}).click();await expect(page.locator('.device-row .badge')).toHaveText('Erreichbar');assert.ok(!fs.readFileSync(path.join(directory,'devices.json'),'utf8').includes('jet-fixture-password'));
   await page.reload();await expect(page.locator('.device-row .badge')).toHaveText('Erreichbar');await page.getByRole('button',{name:'Gerät bearbeiten',exact:true}).click();await expect(page.getByLabel('Gerätetyp',{exact:true})).toHaveValue('jetkvm');await expect(page.getByLabel('Lokales JetKVM-Kennwort',{exact:true})).toHaveValue('');await page.getByRole('button',{name:'Schließen',exact:true}).click();
   await page.getByRole('button',{name:'KVM öffnen',exact:true}).click();await expect(page.locator('.kvm-status-text')).toHaveText('Verbunden',{timeout:20000});await expect.poll(()=>page.locator('video').evaluate(v=>v.videoWidth)).toBeGreaterThanOrEqual(320);
+  await page.getByRole('button',{name:'Fokusmodus',exact:true}).click();
+  await expect(page.locator('.focus-panel video')).toBeVisible();
+  await page.getByRole('button',{name:'Fokusmodus beenden'}).click();
+  await expect(page.locator('.focus-panel')).toHaveCount(0);
+  await expect(page.locator('.kvm-status-text')).toHaveText('Verbunden');
   await page.locator('video').dispatchEvent('keydown',{key:'a',code:'KeyA'});assert.equal((await peer.evaluate(()=>window.packets)).filter(p=>p[0]===5).length,0);
   await page.getByRole('button',{name:'Tastatur & Maus aktivieren',exact:true}).click();await expect(page.locator('video')).toBeFocused();await page.locator('video').click();await page.locator('video').dispatchEvent('keydown',{key:'z',code:'KeyY'});await page.locator('video').dispatchEvent('keyup',{key:'z',code:'KeyY'});await expect.poll(()=>peer.evaluate(()=>window.packets.some(p=>p.join(',')==='5,28,1'))).toBe(true);
   const pointers=(await peer.evaluate(()=>window.packets)).filter(p=>p[0]===3);assert.ok(pointers.length);const v=new DataView(new Uint8Array(pointers.at(-1)).buffer);assert.ok(Math.abs(v.getInt32(1)-16384)<100);assert.ok(Math.abs(v.getInt32(5)-16384)<100);

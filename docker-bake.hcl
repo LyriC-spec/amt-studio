@@ -1,5 +1,5 @@
 variable "TAG" {
-  default = "amt-studio-web:0.3.4"
+  default = "amt-studio-web:0.3.5"
 }
 
 group "default" {

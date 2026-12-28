@@ -1,3 +1,4 @@
+const {saveRack}=require('./rack.cjs');
 const {Groups}=require('./groups.cjs');const {Audit}=require('./audit.cjs');const {MediaLibrary}=require('./media-library.cjs');const {Wsman}=require('./wsman.cjs');const {Redirection}=require('./redirection.cjs');const {MediaSession}=require('./media-session.cjs');const {RfbPolicy}=require('./rfb-policy.cjs');const {inspectCertificate,checkPin,friendlyError,codedError}=require('./security.cjs');const {can,requirePermission}=require('../server/identity.cjs');
 const LOCAL_USER={id:'local',username:'Lokaler Benutzer',role:'admin',enabled:true,grants:[]};
 const {JetClient,JetSession}=require('./jetkvm.cjs');
@@ -24,6 +25,12 @@ class Controller {
   }
   async action(context,action,p={}){const user=this.user(context);if(!this.identity&&['usersSave','usersRemove','changePassword'].includes(action))throw new Error('Benutzerverwaltung benötigt einen Teamserver.');let data;
     if(action==='list')return this.list(user);
+    if(action==='saveRack'){
+      requirePermission(user,p.groupId,'manage');
+      const rack=saveRack(this.groups,p);
+      this.audit.write(user,action,p.groupId);
+      return rack;
+    }
     if(action==='saveNote'){
       const device=this.device(user,p.id,'manage');
       if(typeof p.note!=='string'||p.note.length>2000)throw new Error('Die Notiz darf höchstens 2000 Zeichen enthalten.');
@@ -34,8 +41,8 @@ class Controller {
       this.audit.write(user,action,device.id);
       return {note:device.note};
     }
-    if(action==='save'){if(user.role!=='admin')this.groups.get(p.groupId);const input=this.groups.resolve(p);if(p.id)this.device(user,p.id,'manage');requirePermission(user,input.groupId,'manage');if(p.id)this.closeDevice(p.id);this.store.save(input);data=this.list(user).devices}
-    else if(action==='remove'){this.device(user,p.id,'manage');this.closeDevice(p.id);this.store.remove(p.id);data=this.list(user).devices}
+    if(action==='save'){if(user.role!=='admin')this.groups.get(p.groupId);const input=this.groups.resolve(p);if(p.id)this.device(user,p.id,'manage');requirePermission(user,input.groupId,'manage');if(p.id)this.closeDevice(p.id);this.store.save(input);this.groups.pruneRacks();data=this.list(user).devices}
+    else if(action==='remove'){this.device(user,p.id,'manage');this.closeDevice(p.id);this.store.remove(p.id);this.groups.pruneRacks();data=this.list(user).devices}
     else if(action==='inspect'){
       const device=this.device(user,p.id),fingerprint=device.fingerprint;
       const result=device.kind==='jetkvm'?await this.jetClient(device).authenticate():await this.ws(device,'inspect');

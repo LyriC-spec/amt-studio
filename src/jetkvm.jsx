@@ -1,3 +1,4 @@
+import {useConsoleFocus} from './focus.jsx';
 import {useRecovery} from './recovery.jsx';
 import {readPreference,writePreference} from './personal.mjs';
 import {t,message} from './i18n.mjs';
@@ -15,7 +16,8 @@ export function JetKvm({session,active,overview,onClose}){
  const surface=useRef(),video=useRef(),connection=useRef(),hid=useRef(),rpc=useRef(),keys=useRef(),pointer=useRef({x:0,y:0,used:false}),enabled=useRef(false);
  const [status,setStatus]=useState('connecting'),[error,setError]=useState(''),[input,setInput]=useState(false),[generation,setGeneration]=useState(0),[size,setSize]=useState(null),[version,setVersion]=useState('');
  const {keyboardLayout,setKeyboardLayout}=usePreferences();
- const picture=usePictureSize(size,session.pictureKey,overview);
+ const focus=useConsoleFocus(surface,active,overview);
+  const picture=usePictureSize(size,session.pictureKey,overview);
  const [failureCode,setFailureCode]=useState('');
  const [toolsClient,setToolsClient]=useState(null),[transportId,setTransportId]=useState(''),[toolPanel,setToolPanel]=useState(null);
  const recovery=useRecovery(status,failureCode,()=>setGeneration(n=>n+1));
@@ -66,8 +68,9 @@ export function JetKvm({session,active,overview,onClose}){
  const move=e=>{if(!enabled.current||!video.current.videoWidth)return;e.preventDefault();const r=video.current.getBoundingClientRect();const scale=Math.min(r.width/video.current.videoWidth,r.height/video.current.videoHeight),w=video.current.videoWidth*scale,h=video.current.videoHeight*scale;const x=(e.clientX-r.left-(r.width-w)/2)/w,y=(e.clientY-r.top-(r.height-h)/2)/h;if(e.type==='pointerdown'&&(x<0||x>1||y<0||y>1))return;pointer.current={x:x*32767,y:y*32767,used:true};send(jetPointer(pointer.current.x,pointer.current.y,e.buttons));if(e.type==='pointerdown'){video.current.focus();video.current.setPointerCapture(e.pointerId)}};
  const wheel=e=>{if(!enabled.current||rpc.current?.readyState!=='open')return;rpc.current.send(JSON.stringify({jsonrpc:'2.0',id:crypto.randomUUID(),method:'wheelReport',params:{wheelY:-Math.sign(e.deltaY),wheelX:Math.sign(e.deltaX)}}))};
  const labels={connecting:t("JetKVM wird verbunden …"),connected:t("Verbunden"),closed:t("Sitzung beendet"),error:t("Verbindung fehlgeschlagen")};
- return <section className="kvm-panel jet-panel" ref={surface} style={{display:active?'flex':'none'}}>
-  <div className="kvm-toolbar jet-toolbar"><div className="jet-identity"><span className={`tiny-dot ${status==='connected'?'green':''}`}/><strong>{session.device.host}</strong><span className="kvm-status-text">{labels[status]}</span><span className="jet-version" title={`JetKVM · WebRTC${version?` · ${version}`:''}`}>JetKVM{version?` ${version}`:''}</span></div><div className="jet-controls">
+ return <section className={'kvm-panel jet-panel'+focus.className} ref={surface} style={{display:active?'flex':'none'}}>
+  {focus.handle}
+   <div className="kvm-toolbar jet-toolbar"><div className="jet-identity"><span className={`tiny-dot ${status==='connected'?'green':''}`}/><strong>{session.device.host}</strong><span className="kvm-status-text">{labels[status]}</span><span className="jet-version" title={`JetKVM · WebRTC${version?` · ${version}`:''}`}>JetKVM{version?` ${version}`:''}</span></div><div className="jet-controls">
    <Diagnostics device={session.device} protocol="jetkvm" status={status} size={size} code={failureCode} version={version}/>
    <PictureSize value={picture.mode} onChange={picture.changeMode} disabled={status!=='connected'||!size}/>
    <label className="keyboard-select" title={t("Tastaturbelegung des Zielgeräts")}><Keyboard size={15}/><select aria-label={t("KVM-Tastaturbelegung")} value={keyboardLayout} onChange={e=>setKeyboardLayout(e.target.value)}>{keyboardOptions.map(([v,label])=><option value={v} key={v}>{t(label)}</option>)}</select></label>
@@ -75,7 +78,7 @@ export function JetKvm({session,active,overview,onClose}){
    <button aria-expanded={toolPanel==='atx'} disabled={!toolsClient} onClick={()=>{release();setInput(false);setToolPanel(toolPanel==='atx'?null:'atx')}}><Power size={16}/>ATX</button>
    <button disabled={status!=='connected'} className={input?'input-enabled':''} title={input?t("Strg + Alt + Umschalt löst die Eingabe."):t("Nur ansehen. Hier klicken, um Tastatur und Maus freizugeben.")} onClick={()=>{release();setInput(!input)}}>{input?<MousePointer2 size={16}/>:<Eye size={16}/ >}{input?t("Steuerung beenden"):t("Tastatur & Maus aktivieren")}</button>
    <button title={t("Strg + Alt + Entf senden")} disabled={!input||status!=='connected'} onClick={()=>{for(const k of [224,226,76])send(new Uint8Array([5,k,1]));for(const k of [76,226,224])send(new Uint8Array([5,k,0]))}}><Keyboard size={16}/><span>{t("Strg Alt Entf")}</span></button>
-   <button title={t("Vollbild")} onClick={()=>document.fullscreenElement?document.exitFullscreen():surface.current.requestFullscreen()}><Maximize2 size={17}/></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17}/></button>
+   {!overview&&focus.button}<button title={t("Vollbild")} onClick={()=>document.fullscreenElement?document.exitFullscreen():surface.current.requestFullscreen()}><Maximize2 size={17}/></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17}/></button>
   </div></div>
   {active&&status==='error'&&failureCode==='SESSION_BUSY'&&<DeviceSessions device={session.device} protocol="jetkvm"/>}
   <JetTools client={toolsClient} sessionId={transportId} device={session.device} panel={toolPanel} onClose={()=>setToolPanel(null)}/>

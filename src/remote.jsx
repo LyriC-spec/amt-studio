@@ -1,3 +1,4 @@
+import {useConsoleFocus} from './focus.jsx';
 import {useRecovery} from './recovery.jsx';
 import {readPreference,writePreference} from './personal.mjs';
 import {t,message} from './i18n.mjs';
@@ -28,6 +29,7 @@ export function Kvm({ session, active, overview, onClose }) {
   const [colorDepth, setColorDepth] = useState(()=>readPreference(depthKey)===8?8:16);
   const [decimation,setDecimation]=useState(null);
   const [failureCode,setFailureCode]=useState('');
+  const focus=useConsoleFocus(surface,active,overview);
   const picture=usePictureSize(size,session.pictureKey,overview);
   const pointer = useRef({ x: 0, y: 0 }), pointerUsed = useRef(false);
   const recovery=useRecovery(status,failureCode,()=>setGeneration(n=>n+1));
@@ -177,13 +179,14 @@ export function Kvm({ session, active, overview, onClose }) {
   }
   const labels = { connecting: t("AMT-Verbindung wird aufgebaut …"), negotiating: t("Bildübertragung wird gestartet …"), connected: t("Verbunden"), error: t("Verbindung fehlgeschlagen"), closed: t("Sitzung beendet") };
   const inputHint = inputEnabled ? t("Strg + Alt + Umschalt löst die Eingabe.") : session.device.permissions&&!session.device.permissions.includes('control') ? t("Nur ansehen: Dein Konto hat keine Steuerungsrechte.") : t("Nur ansehen. Hier klicken, um Tastatur und Maus freizugeben.");
-  return <section className="kvm-panel amt-panel" style={{ display: active ? 'flex' : 'none' }} ref={surface}>
-    <div className="kvm-toolbar compact-toolbar"><div className="console-identity"><span className={`tiny-dot ${status === 'connected' ? 'green' : ''}`} /><strong>{session.device.host}</strong><span className="kvm-status-text">{labels[status]}</span></div><div className="console-controls">
+  return <section className={'kvm-panel amt-panel'+focus.className} style={{ display: active ? 'flex' : 'none' }} ref={surface}>
+    {focus.handle}
+   <div className="kvm-toolbar compact-toolbar"><div className="console-identity"><span className={`tiny-dot ${status === 'connected' ? 'green' : ''}`} /><strong>{session.device.host}</strong><span className="kvm-status-text">{labels[status]}</span></div><div className="console-controls">
       <Diagnostics device={session.device} protocol="kvm" status={status} size={size} bytes={received} code={failureCode} reduction={reduction} depth={colorDepth}/>
    <PictureSize value={picture.mode} onChange={picture.changeMode} disabled={status!=='connected'||!size} />
       <select className="quality-select" aria-label={t("Farbtiefe")} title={t("Bildqualität: Ein Wechsel der Farbtiefe verbindet die Sitzung neu.")} value={colorDepth} onChange={e => {const value=Number(e.target.value);writePreference(depthKey,value);setColorDepth(value)}}><option value={16}>{t("16 Bit · Farbe")}</option><option value={8}>{t("8 Bit · Sparsam")}</option></select>
       <label className="keyboard-select" title={t("Tastaturbelegung des Zielgeräts")}><Keyboard size={15}/><select aria-label={t("KVM-Tastaturbelegung")} value={keyboardLayout} onChange={e=>setKeyboardLayout(e.target.value)}>{keyboardOptions.map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}</select></label>
-      <button className={inputEnabled ? 'input-enabled' : ''} title={inputHint} onClick={() => { releaseInput(); setInputEnabled(!inputEnabled); }} disabled={status !== 'connected'||(session.device.permissions&&!session.device.permissions.includes('control'))}>{inputEnabled ? <MousePointer2 size={16} /> : <Eye size={16} />}{inputEnabled ? t("Steuerung beenden") : t("Tastatur & Maus aktivieren")}</button><button title={t("Strg + Alt + Entf senden")} onClick={specialKeys} disabled={!inputAllowed}><Keyboard size={16} /><span>{t("Strg Alt Entf")}</span></button><button title={t("Bild neu anfordern")} onClick={() => controller.current?.refresh()} disabled={status !== 'connected'}><RefreshCw size={16} /></button><button title={t("Vollbild")} onClick={() => document.fullscreenElement ? document.exitFullscreen() : surface.current.requestFullscreen()}><Maximize2 size={17} /></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17} /></button>
+      <button className={inputEnabled ? 'input-enabled' : ''} title={inputHint} onClick={() => { releaseInput(); setInputEnabled(!inputEnabled); }} disabled={status !== 'connected'||(session.device.permissions&&!session.device.permissions.includes('control'))}>{inputEnabled ? <MousePointer2 size={16} /> : <Eye size={16} />}{inputEnabled ? t("Steuerung beenden") : t("Tastatur & Maus aktivieren")}</button><button title={t("Strg + Alt + Entf senden")} onClick={specialKeys} disabled={!inputAllowed}><Keyboard size={16} /><span>{t("Strg Alt Entf")}</span></button><button title={t("Bild neu anfordern")} onClick={() => controller.current?.refresh()} disabled={status !== 'connected'}><RefreshCw size={16} /></button>{!overview&&focus.button}<button title={t("Vollbild")} onClick={() => document.fullscreenElement ? document.exitFullscreen() : surface.current.requestFullscreen()}><Maximize2 size={17} /></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17} /></button>
     </div></div>
     {active&&status==='error'&&['SESSION_BUSY','DEVICE_BUSY'].includes(failureCode)&&<DeviceSessions device={session.device} protocol="kvm"/>}
     {keyboardHint&&<div className="kvm-input-hint" role="status">{message(keyboardHint)}</div>}<div className={`kvm-surface kvm-picture-surface ${inputAllowed ? 'input-ready' : ''}`}>

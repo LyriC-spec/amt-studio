@@ -8,16 +8,17 @@ AMT Studio verwaltet Geräte und Gruppen, öffnet KVM-/SOL-Konsolen und stellt v
 
 ![Orbit mit frei erfundenen Geräten](docs/images/orbit-dark.png)
 
-Dies ist eine frühe Community-Version (0.3.4) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
+Dies ist eine frühe Community-Version (0.3.5) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
 
-## Neu in 0.3.4
+## Neu in 0.3.5
 
-- Das **Dashboard** zeigt aktuelle Prüfungen, Fehler, Gruppen, Favoriten und die Anzahl offener Konsolentabs. Geräte ohne aktuellen Status erscheinen separat.
-- Öffne eine KVM-Sitzung und wähle **2× KVM** oder **4× KVM**. Füge weitere Geräte über das Auswahlfeld hinzu. Ein Klick auf die Kopfzeile eines Bildes öffnet die Einzelansicht. Die Übersicht passt alle Bilder ein und sperrt die Eingabe.
-- Nach einem Netzabbruch versucht AMT Studio nach 2, 5 und 10 Sekunden, eine zuvor verbundene Konsole wieder zu öffnen. Das lässt sich in den Einstellungen abschalten. Die Eingabe bleibt gesperrt. Bei manuellem Trennen, belegter Konsole, Anmelde- oder Zertifikatsfehler endet der Versuch. SOL und Medien starten nicht erneut.
-- Zoom, Bildposition und AMT-Farbtiefe merkt sich der Browser pro Gerät und Benutzer. Mit dem Stern markierte Geräte stehen oben.
-- Wer das Gerät verwalten darf, kann in den Gerätedetails eine Teamnotiz bearbeiten. Alle mit Zugriff auf das Gerät können sie lesen. Trage dort keine Geheimnisse ein.
-- Die **KVM-Diagnose** zeigt Verbindungsart, Auflösung und verfügbare Bilddaten. Bei Bedarf fragt die Anwendung die Pixelreduktion erneut ab. „Unbekannt“ bedeutet, dass AMT keinen verwertbaren Wert gemeldet hat.
+- Unter **Geräte** kannst du zwischen **Standard**, **Kompakt** und **Rack** wechseln. Der Browser merkt sich die Ansicht für jedes Konto.
+- Jede Gruppe hat ein gemeinsames Rack. Wer die Gruppe verwalten darf, kann die Höhe von 1 bis 48 Höheneinheiten (HE) einstellen. Ziehe ein Gerät auf einen freien Platz oder wähle die unterste HE und die Gerätehöhe (1 bis 8 HE). **Freie Plätze füllen** verteilt noch nicht platzierte Geräte von unten nach oben mit je 1 HE. **Herausnehmen** lässt das Gerät in der Geräteliste. Hat jemand das Rack inzwischen geändert, lade es vor dem nächsten Versuch neu.
+- In der **Kompaktansicht** bleiben Suche, Filter, Favoriten und die KVM-Schaltfläche direkt erreichbar. Die Spaltenüberschriften sortieren die Liste. Ein Klick auf den Gerätenamen öffnet die Details.
+- Der **Fokusmodus** blendet bei einer einzelnen Intel-AMT- oder JetKVM-Sitzung die Navigation aus. Die Verbindung bleibt bestehen. Bewege die Maus an den oberen Bildrand oder tippe auf den Pfeil, um die Werkzeugleiste einzublenden. Esc beendet den Fokusmodus lokal. Die Einstellung für Tastatur und Maus bleibt erhalten.
+- Serein, Luma und Orbit haben jeweils eigene Bedienelemente, Dashboard-Ansichten und Zeilenabstände im hellen und dunklen Modus.
+
+[Rack in Luma](docs/images/rack-luma-dark.png) · [Kompaktansicht in Orbit](docs/images/compact-orbit-dark.png) (Beispieldaten)
 
 ## Funktionen
 
