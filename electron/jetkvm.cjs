@@ -3,7 +3,7 @@ const https = require('node:https');
 const net = require('node:net');
 const {EventEmitter} = require('node:events');
 const {WebSocket} = require('ws');
-const {checkPin} = require('./security.cjs');
+const {checkPin,codedError} = require('./security.cjs');
 
 // Fixed local API routes only. Neither device cookies nor raw device responses
 // are exposed through the team API. No redirects or cloud/STUN servers.
@@ -25,7 +25,7 @@ class JetClient {
       });
       // Pin before writing credentials (waiting on secureConnect, not on response).
       req.on('socket',socket=>{if(this.device.jetProtocol==='https')socket.once('secureConnect',()=>{try{if(this.device.fingerprint)checkPin(socket.getPeerCertificate(),this.device.fingerprint);req.end(payload)}catch(e){req.destroy(e)}});else req.end(payload)});
-      const timer=setTimeout(()=>req.destroy(new Error('JetKVM antwortet nicht.')),10000);
+      const timer=setTimeout(()=>req.destroy(codedError('JetKVM antwortet nicht.','ETIMEDOUT')),10000);
       req.on('error',e=>{clearTimeout(timer);reject(e)});
     });
   }
@@ -37,11 +37,11 @@ class JetClient {
   async authenticateOnce() {
     let result=await this.request('/device');
     if(result.status===401){
-      if(Date.now()<this.retryAt)throw new Error('JetKVM-Anmeldung fehlgeschlagen. Kennwort prüfen und in einer Minute erneut versuchen.');
+      if(Date.now()<this.retryAt)throw codedError('JetKVM-Anmeldung fehlgeschlagen. Kennwort prüfen und in einer Minute erneut versuchen.','AUTHENTICATION');
       this.retryAt=Date.now()+60000;
       const password=await this.password();
       const login=await this.request('/auth/login-local',{password});
-      if(login.status!==200)throw new Error(login.status===429?'JetKVM begrenzt Anmeldeversuche. Bitte später erneut versuchen.':'JetKVM-Kennwort wurde nicht akzeptiert.');
+      if(login.status!==200)throw codedError(login.status===429?'JetKVM begrenzt Anmeldeversuche. Bitte später erneut versuchen.':'JetKVM-Kennwort wurde nicht akzeptiert.',login.status===429?'RATE_LIMIT':'AUTHENTICATION');
       const cookie=login.cookies.map(c=>c.split(';')[0]).find(c=>/^authToken=[^;\r\n]+$/.test(c));
       if(!cookie)throw new Error('JetKVM hat keine gültige Anmeldung zurückgegeben.');
       this.cookie=cookie;result=await this.request('/device');

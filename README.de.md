@@ -2,13 +2,13 @@
 
 **Intel AMT und JetKVM gemeinsam im eigenen Browser-Workspace.**
 
-[English](README.md) · [Docker-Anleitung](docs/INSTALL.md) · [Update-Anleitung](UPDATE.md) · [FAQ auf Deutsch](docs/FAQ.de.md) · [Sicherheit](SECURITY.md)
+[English](README.md) · [Docker-Anleitung](docs/INSTALL.md) · [Update-Anleitung](UPDATE.de.md) · [FAQ auf Deutsch](docs/FAQ.de.md) · [Sicherheit](SECURITY.md)
 
-AMT Studio verwaltet Geräte und Gruppen, öffnet KVM-/SOL-Konsolen und stellt virtuelle Medien bereit. Der Teamserver läuft als Linux-Docker-Container auf **ARM64 und AMD64/x86-64**. Bedient wird er im Browser unter Windows, macOS oder Linux. Die Oberfläche ist derzeit deutschsprachig.
+AMT Studio verwaltet Geräte und Gruppen, öffnet KVM-/SOL-Konsolen und stellt virtuelle Medien bereit. Der Teamserver läuft als Linux-Docker-Container auf **ARM64 und AMD64/x86-64**. Bedient wird er im Browser unter Windows, macOS oder Linux. Die Oberfläche lässt sich auf der Anmeldeseite oder unter **Einstellungen → Sprache** zwischen Deutsch und Englisch umstellen.
 
 ![Orbit mit frei erfundenen Geräten](docs/images/orbit-dark.png)
 
-Dies ist eine frühe Community-Version (0.3.2) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
+Dies ist eine frühe Community-Version (0.3.3) für ein vertrauenswürdiges Verwaltungsnetz oder VPN. Funktionsumfang und Verfügbarkeit hängen von Firmware, Verkabelung und Geräteeinstellungen ab. Das Projekt ist unabhängig von Intel und JetKVM.
 
 ## Funktionen
 

@@ -10,17 +10,24 @@ const root=path.join(__dirname,'..'),directory=fs.mkdtempSync(path.join(os.tmpdi
   const emit=(sessionId,type,extra={})=>listeners.forEach(fn=>fn({sessionId,type,...extra}));
   const data=(id,bytes)=>queueMicrotask(()=>emit(id,'data',{data:new Uint8Array(bytes)}));
   window.amt={browser:true,onKvm:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},list:async()=>({ok:true,data:{devices:[device],groups:[],user:{username:'tester',role:'admin'},encryptionAvailable:true}}),
-   startKvm:async(_,id)=>{if([...sessions.values()].some(s=>s.protocol==='kvm')){window.consoleTest.rejects++;return{ok:false,error:'Sitzung bereits aktiv.'}}window.consoleTest.starts.push({id,protocol:'kvm'});await new Promise(resolve=>setTimeout(resolve,window.consoleTest.startDelay));sessions.set(id,{protocol:'kvm',stage:0});window.consoleTest.completedStarts++;queueMicrotask(()=>{emit(id,'ready');data(id,new TextEncoder().encode('RFB 003.008\n'))});return{ok:true}},
+   startKvm:async(_,id)=>{if([...sessions.values()].some(s=>s.protocol==='kvm')){window.consoleTest.rejects++;return{ok:false,error:'Sitzung bereits aktiv.'}}window.consoleTest.starts.push({id,protocol:'kvm'});await new Promise(resolve=>setTimeout(resolve,window.consoleTest.startDelay));sessions.set(id,{protocol:'kvm',stage:0});window.consoleTest.completedStarts++;queueMicrotask(()=>{emit(id,'ready');data(id,new TextEncoder().encode('RFB 003.008\n'))});return{ok:true,data:{decimationSupported:true}}},
    stopKvm:async id=>{await new Promise(resolve=>setTimeout(resolve,window.consoleTest.stopDelay));sessions.delete(id);window.consoleTest.stops.push(id);return{ok:true}},
-   action:async(action,p={})=>{if(action==='startSol'){sessions.set(p.sessionId,{protocol:'sol'});window.consoleTest.starts.push({id:p.sessionId,protocol:'sol'});queueMicrotask(()=>{emit(p.sessionId,'ready');data(p.sessionId,new TextEncoder().encode('Serielle Testkonsole\r\n> '))})}if(action==='stopSession'){sessions.delete(p.sessionId);window.consoleTest.stops.push(p.sessionId)}return{ok:true,data:[]}},
+   action:async(action,p={})=>{
+    if(action==='checkUpdate')return{ok:true,data:{installed:'0.3.3',available:'0.10.0',hasUpdate:true,platform:'arm64',release:'https://github.com/LyriC-spec/amt-studio/releases/tag/v0.10.0',download:'https://github.com/LyriC-spec/amt-studio/releases/download/v0.10.0/amt-studio-0.10.0-linux-arm64.tar.gz',checksum:'https://github.com/LyriC-spec/amt-studio/releases/download/v0.10.0/amt-studio-0.10.0-linux-arm64.tar.gz.sha256'}};
+    if(action==='startSol'){sessions.set(p.sessionId,{protocol:'sol'});window.consoleTest.starts.push({id:p.sessionId,protocol:'sol'});queueMicrotask(()=>{emit(p.sessionId,'ready');data(p.sessionId,new TextEncoder().encode('Serielle Testkonsole\r\n> '))})}
+    if(action==='stopSession'){sessions.delete(p.sessionId);window.consoleTest.stops.push(p.sessionId)}
+    return{ok:true,data:[]};
+   },
    sendKvm:(id,bytes)=>{const session=sessions.get(id);if(!session)return;if(session.protocol==='sol'){window.consoleTest.packets.push({protocol:'sol',bytes:Array.from(bytes)});data(id,bytes);return}
     if(session.stage===0){session.stage=1;data(id,[1,1]);return}if(session.stage===1){session.stage=2;data(id,[0,0,0,0]);return}if(session.stage===2){session.stage=3;const init=new Uint8Array(24),v=new DataView(init.buffer);v.setUint16(0,640);v.setUint16(2,360);init.set([16,16,0,1,0,31,0,63,0,31,11,5,0,0,0,0],4);data(id,init);return}
     if(bytes[0]===4||bytes[0]===5)window.consoleTest.packets.push({protocol:'kvm',bytes:Array.from(bytes)});
+    if(bytes[0]===6){data(id,[3,0,0,0,0,0,0,14,0,75,118]);data(id,[109,69,120,116,67,109,100,0,1,2,1])}
    }};
  });
  async function key(code,key,type='keydown',extra={}){await page.locator('canvas').dispatchEvent(type,{code,key,bubbles:true,cancelable:true,...extra})}
  try{
   await page.goto(`http://127.0.0.1:${address.port}`);await page.getByRole('button',{name:'KVM öffnen',exact:true}).click();await expect(page.locator('.kvm-status-text')).toHaveText('Verbunden');
+  await expect(page.getByText('Pixelreduktion aktiv', {exact:false})).toBeVisible();
   await key('KeyA','a');assert.equal((await page.evaluate(()=>window.consoleTest.packets)).length,0);
   await page.getByRole('button',{name:'Tastatur & Maus aktivieren',exact:true}).click();await expect(page.locator('canvas')).toBeFocused();
   await page.locator('canvas').click();
@@ -29,6 +36,20 @@ const root=path.join(__dirname,'..'),directory=fs.mkdtempSync(path.join(os.tmpdi
   for(const [code,char] of [['KeyY','z'],['KeyZ','y'],['Quote','ä'],['Semicolon','ö'],['BracketLeft','ü'],['Minus','ß'],['KeyQ','@'],['IntlBackslash','|']]){await key(code,char);await key(code,char,'keyup')}
   const down=await page.evaluate(()=>window.consoleTest.packets.filter(p=>p.protocol==='kvm'&&p.bytes[0]===4&&p.bytes[1]===1).map(p=>new DataView(new Uint8Array(p.bytes).buffer).getUint32(4)));for(const symbol of [121,122,39,59,91,45,113,0xffea,0x17170056])assert.ok(down.includes(symbol));
   await key('ControlLeft','Control');await page.getByRole('button',{name:'Einstellungen',exact:true}).click();const packets=await page.evaluate(()=>window.consoleTest.packets);assert.ok(packets.some(p=>p.bytes[0]===4&&p.bytes[1]===0&&new DataView(new Uint8Array(p.bytes).buffer).getUint32(4)===0xffe3));
+  await page.getByRole('button',{name:'Auf Updates prüfen'}).click();
+  await expect(page.getByRole('link',{name:'Docker-Archiv für ARM64'})).toHaveAttribute('href',/linux-arm64\.tar\.gz$/);
+  await expect(page.getByRole('link',{name:'SHA-256-Prüfsumme'})).toHaveAttribute('href',/linux-arm64\.tar\.gz\.sha256$/);
+  const startsBeforeLanguageChange=await page.evaluate(()=>window.consoleTest.starts.length);
+  await page.getByLabel('Sprache',{exact:true}).selectOption('en');
+  await expect(page.getByRole('heading',{name:'Workspace settings.'})).toBeVisible();
+  await page.locator('nav').getByRole('button',{name:/^KVM & SOL/}).click();
+  await expect(page.locator('.kvm-status-text')).toHaveText('Connected');
+  await expect(page.getByLabel('KVM image size')).toBeVisible();
+  await expect(page.getByText('Pixel reduction active', {exact:false})).toBeVisible();
+  assert.equal(await page.evaluate(()=>window.consoleTest.starts.length),startsBeforeLanguageChange);
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.getByLabel('Language',{exact:true}).selectOption('de');
+  await expect(page.getByRole('heading',{name:'So, wie du arbeitest.'})).toBeVisible();
   await page.locator('nav').getByRole('button',{name:/^Geräte/}).click();await page.getByRole('button',{name:'SOL-Konsole öffnen',exact:true}).click();await expect(page.locator('.sol-session [role=status]')).toHaveText('Verbunden');await expect(page.locator('.sol-session')).toContainText('Bytes empfangen');
   await page.locator('.sol-session .xterm-helper-textarea').fill('');await page.keyboard.type('SOL-Test');await expect.poll(async()=>await page.evaluate(()=>window.consoleTest.packets.filter(p=>p.protocol==='sol').flatMap(p=>p.bytes).length)).toBeGreaterThan(0);
   await page.getByRole('button',{name:'Einstellungen',exact:true}).click();await page.locator('nav').getByRole('button',{name:/^KVM & SOL/}).click();assert.equal((await page.evaluate(()=>window.consoleTest.starts.filter(s=>s.protocol==='sol'))).length,1);
@@ -74,6 +95,34 @@ const root=path.join(__dirname,'..'),directory=fs.mkdtempSync(path.join(os.tmpdi
   await page.locator('nav').getByRole('button',{name:/^Geräte/}).click();
   await openKvm.click();
   await expect(page.locator('.kvm-status-text')).toHaveText('Verbunden');
+  const pictureSize=page.getByLabel('KVM-Bildgröße');
+  const imageDimensions=()=>page.locator('canvas').evaluate(canvas=>{
+    const {width,height}=canvas.getBoundingClientRect();
+    return [Math.round(width),Math.round(height)];
+  });
+  await pictureSize.selectOption('100');
+  await expect.poll(imageDimensions).toEqual([640,360]);
+  await pictureSize.selectOption('200');
+  await expect.poll(imageDimensions).toEqual([1280,720]);
+  await expect.poll(()=>page.locator('.kvm-picture-viewport').evaluate(view=>view.scrollHeight>view.clientHeight)).toBe(true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.getByRole('button',{name:'Tastatur & Maus aktivieren',exact:true}).click();
+  const point=await page.locator('.kvm-picture-viewport').evaluate(view=>{
+    view.scrollTo(120,80);
+    const windowRect=view.getBoundingClientRect(),canvas=view.querySelector('canvas'),rect=canvas.getBoundingClientRect();
+    const x=Math.floor(windowRect.left+windowRect.width/2),y=Math.floor(windowRect.top+windowRect.height/2);
+    return {x,y,target:[Math.floor((x-rect.left)*canvas.width/rect.width),Math.floor((y-rect.top)*canvas.height/rect.height)]};
+  });
+  await page.mouse.click(point.x,point.y);
+  const zoomedPoint=await page.evaluate(()=>{
+    const {bytes}=window.consoleTest.packets.filter(p=>p.bytes[0]===5).at(-1);
+    const pointer=new DataView(Uint8Array.from(bytes).buffer);
+    return [pointer.getUint16(2),pointer.getUint16(4)];
+  });
+  assert.deepEqual(zoomedPoint,point.target);
+  await page.getByRole('button',{name:'Steuerung beenden',exact:true}).click();
+  await pictureSize.selectOption('fit');
+  await expect.poll(()=>page.locator('.kvm-picture-viewport').evaluate(view=>view.scrollHeight<=view.clientHeight&&view.scrollWidth<=view.clientWidth)).toBe(true);
   await page.setViewportSize({width:390,height:740});
   await page.evaluate(()=>window.consoleTest.failKvm());
   await expect(page.getByRole('button',{name:'Erneut verbinden',exact:true})).toBeVisible();

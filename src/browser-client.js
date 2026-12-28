@@ -78,6 +78,7 @@ async function upload(groupId, file) {
 }
 async function action(name, payload = {}) {
   if (name === 'workspaceStatus') return { ok: true, data: { mode: 'team', address: location.origin, user: currentUser, browser: true } };
+  if (name === 'checkUpdate') return request('/api/update', null, 'GET');
   if (name === 'teamLogout') return browserSession.logout();
   if (name === 'mediaAdd') return upload(payload.groupId, await chooseFile());
   if (name === 'trust') {

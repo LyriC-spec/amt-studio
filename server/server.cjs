@@ -2,20 +2,24 @@ const http=require('node:http');const https=require('node:https');const fs=requi
 const {Identity,Vault,requirePermission}=require('./identity.cjs');const {Store}=require('../electron/store.cjs');const {Controller}=require('../electron/controller.cjs');
 const {BrowserAccess}=require('./browser.cjs');
 const {uploadJetMedia}=require('./jetkvm-upload.cjs');
-const ACTIONS=new Set(['list','save','remove','inspect','details','certificate','trust','power','boot','redirectionSettings','groupsList','groupsSave','groupsRemove','groupsAssign','audit','mediaList','mediaRemove','usersList','usersSave','usersRemove','changePassword','startJetKvm','startKvm','startSol','startMedia','stopKvm','stopSession','sessionsList']);
+const {createUpdateCheck}=require('./update-check.cjs');
+const {version}=require('../package.json');
+const {friendlyError}=require('../electron/security.cjs');
+const ACTIONS=new Set(['list','save','remove','inspect','details','certificate','trust','power','boot','redirectionSettings','groupsList','groupsSave','groupsRemove','groupsAssign','audit','mediaList','mediaRemove','usersList','usersSave','usersRemove','changePassword','startJetKvm','startKvm','startSol','startMedia','stopKvm','stopSession','sessionsList','consoleSessions','consoleSessionStop']);
 async function json(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>1048576)throw new Error('Anfrage zu groß.');chunks.push(chunk)}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}')}
-function createServer({directory,cert,key,host='127.0.0.1',publicOrigin,staticDirectory=path.join(__dirname,'../dist')}={}){
+function createServer({directory,cert,key,host='127.0.0.1',publicOrigin,staticDirectory=path.join(__dirname,'../dist'),updateCheck=createUpdateCheck()}={}){
   if(!directory)throw new Error('Datenverzeichnis fehlt.');if(!cert&&!['127.0.0.1','::1'].includes(host))throw new Error('Ein im Netzwerk erreichbarer Server benötigt TLS-Zertifikat und Schlüssel.');
   const identity=new Identity(directory),controller=new Controller(new Store(directory,new Vault(directory)),identity),connections=new Map();
   const browser=new BrowserAccess(identity,{secure:!!cert,publicOrigin,staticDirectory});
   const context=(token,client='')=>({owner:identity.tokenKey(token)+client,isAlive:()=>connections.has(identity.tokenKey(token)+client),currentUser:()=>identity.authenticate(token),notify:event=>{const socket=connections.get(identity.tokenKey(token)+client);if(!socket||socket.readyState!==WebSocket.OPEN)throw new Error('Ereignisverbindung fehlt.');if(socket.bufferedAmount>8*1024*1024){socket.terminate();throw new Error('Verbindung zu langsam.')}socket.send(JSON.stringify(event.data?{...event,data:Buffer.from(event.data).toString('base64')}:event))}});
   const handler=async(req,res)=>{browser.headers(res);res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Type','application/json');const send=(status,data)=>{if(!res.destroyed){res.writeHead(status);res.end(JSON.stringify(data))}};let upload;
     try{browser.checkOrigin(req);const url=new URL(req.url,'http://local');if(await browser.static(req,res,url))return;
-      if(req.method==='GET'&&url.pathname==='/api/status')return send(200,{ok:true,data:{name:'AMT Studio Teamserver',version:'0.3.2',setupRequired:!identity.users.length}});
+      if(req.method==='GET'&&url.pathname==='/api/status')return send(200,{ok:true,data:{name:'AMT Studio Teamserver',version,setupRequired:!identity.users.length}});
       if(req.method==='POST'&&url.pathname==='/api/setup'){if(req.headers['x-amt-browser'])browser.checkOrigin(req,true);const p=await json(req);await identity.setup(p.token,p.username,p.password);return send(200,{ok:true,data:{created:true}})}
       if(req.method==='POST'&&url.pathname==='/api/login'){const web=req.headers['x-amt-browser']==='1';if(web)browser.checkOrigin(req,true);const p=await json(req),result=await identity.login(p.username,p.password,req.socket.remoteAddress);if(web){browser.setCookie(res,result.token);return send(200,{ok:true,data:{user:result.user,csrf:browser.csrf(result.token)}})}return send(200,{ok:true,data:result})}
       if(req.method==='GET'&&url.pathname==='/api/session'){try{const {token,user}=browser.authenticate(req);return send(200,{ok:true,data:{authenticated:true,user,csrf:browser.csrf(token)}})}catch{return send(200,{ok:true,data:{authenticated:false,setupRequired:!identity.users.length}})}}
       const {token,user}=browser.authenticate(req,req.method!=='GET'),ctx=context(token,browser.client(req));
+      if(req.method==='GET'&&url.pathname==='/api/update')return send(200,{ok:true,data:await updateCheck()});
       if(req.method==='POST'&&url.pathname==='/api/logout'){identity.logout(token);if(!req.headers.authorization)browser.setCookie(res,'');return send(200,{ok:true,data:true})}
       if(req.method==='POST'&&url.pathname==='/api/action'){const p=await json(req);if(!ACTIONS.has(p.action))throw new Error('Unbekannte Aktion.');if(p.action.startsWith('start')&&!connections.has(ctx.owner))throw new Error('Ereignisverbindung fehlt.');const data=await controller.action(ctx,p.action,p.payload);return send(200,{ok:true,data})}
       if(req.method==='POST'&&url.pathname==='/api/jetkvm/upload')return send(200,{ok:true,data:await uploadJetMedia(controller,ctx,req,url.searchParams)});
@@ -26,7 +30,7 @@ function createServer({directory,cert,key,host='127.0.0.1',publicOrigin,staticDi
         await pipeline(req,limit,fs.createWriteStream(upload,{flags:'wx',mode:0o600}));if(received!==length)throw new Error('Upload unvollständig.');controller.groups.get(groupId);requirePermission(identity.authenticate(token),groupId,'manage');const item=await controller.media.add(upload,groupId,path.basename(name),()=>{controller.groups.get(groupId);requirePermission(identity.authenticate(token),groupId,'manage')});upload=null;controller.audit.write(user,'mediaAdd',item.id);return send(200,{ok:true,data:item});
       }
       send(404,{ok:false,error:'Endpunkt nicht gefunden.'});
-    }catch(error){if(upload)fs.rmSync(upload,{force:true});send(error.status||400,{ok:false,error:error.code&&['EACCES','ENOSPC','ENOENT'].includes(error.code)?'Dateizugriff fehlgeschlagen. Serverprotokoll und Speicherplatz prüfen.':error.message})}
+    }catch(error){if(upload)fs.rmSync(upload,{force:true});const failure=friendlyError(error);send(error.status||400,{ok:false,error:error.code&&['EACCES','ENOSPC','ENOENT'].includes(error.code)?'Dateizugriff fehlgeschlagen. Serverprotokoll und Speicherplatz prüfen.':failure.message,code:failure.code||undefined})}
   };
   const server=cert?https.createServer({cert,key,minVersion:'TLSv1.2'},handler):http.createServer(handler);server.requestTimeout=30*60*1000;server.headersTimeout=15000;
   const wss=new WebSocketServer({noServer:true,maxPayload:1500000,perMessageDeflate:false});

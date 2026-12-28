@@ -14,17 +14,29 @@ No. The hardware/firmware must support Intel AMT, and AMT must already be provis
 
 Yes, through a browser and a Linux Docker container. ARM64 and AMD64 images are supported. On Windows/macOS use Docker Desktop's Linux-container mode or a separate Linux server. This public distribution focuses on Docker; it does not ship native desktop installers.
 
-## Why is the interface in German?
+## How do I change the interface language?
 
-The project started with a German interface. English documentation is provided, but the UI has not yet been internationalized. Translation contributions are welcome.
+Choose English or German on the sign-in page or under **Settings → Language**. AMT Studio saves your choice in this browser. The KVM keyboard layout is a separate setting.
 
 ## I can see the screen, but cannot type.
 
-Consoles start in **Nur ansehen** (view-only). Choose **Tastatur & Maus aktivieren** and focus the remote screen. Match the keyboard selection to the target operating system; it does not change that system's layout. `Ctrl+Alt+Shift` releases AMT KVM input. Leaving the console releases held keys. JetKVM's view-only switch is a client-side input lock, not a restricted device credential.
+Consoles start in **View only** (view-only). Choose **Enable keyboard & mouse** and focus the remote screen. Match the keyboard selection to the target operating system; it does not change that system's layout. `Ctrl+Alt+Shift` releases AMT KVM input. Leaving the console releases held keys. JetKVM's view-only switch is a client-side input lock, not a restricted device credential.
 
 ## How do I edit an existing device?
 
-Select it under **Geräte** and choose **Bearbeiten** in the detail pane. A name/group change preserves the saved password. An address, username or JetKVM protocol/port change clears old trust and status and requires a saved password to be re-entered. Saving closes that device's active sessions. You need the group's **manage** permission.
+Select it under **Devices** and choose **Edit** in the detail pane. A name/group change preserves the saved password. An address, username or JetKVM protocol/port change clears old trust and status and requires a saved password to be re-entered. Saving closes that device's active sessions. You need the group's **manage** permission.
+
+## How do I make small text easier to read in KVM?
+
+Choose **Fit**, **Original size (1:1)** or a zoom up to 200% in the console toolbar. If the picture exceeds the viewport, scroll it in view-only mode. On supported Intel AMT devices, **Pixel reduction active** means the firmware is transmitting fewer pixels. A lower output resolution on the target, such as 1920 × 1080, may help if the firmware is reducing the capture.
+
+## How do I free an occupied console?
+
+Under **Devices → Device details → Console sessions**, choose **Disconnect your session**. You can close your own session from another tab. The list shows other AMT Studio accounts' sessions as occupied and omits the account names. Sessions opened outside AMT Studio may not appear in the list.
+
+## How do I check for app updates?
+
+Choose **Settings → Check for updates**. The team server checks public GitHub releases and links to the Docker archive and checksum for its architecture when both are available. Follow the [update guide](../UPDATE.md) to install a release.
 
 ## Why must I confirm certificates?
 
@@ -40,7 +52,7 @@ The browser must reach the JetKVM directly over WebRTC, as well as reach AMT Stu
 
 ## Why does an AMT installation fail to boot from an image?
 
-Uploading alone does not activate redirection or select the boot source. Connect the ISO from **Medien**, keep that session open throughout installation, and select the one-time CD/DVD media boot in the AMT tools. The next-boot activation option waits for the next boot; it does not restart the target.
+Uploading alone does not activate redirection or select the boot source. Connect the ISO from **Media**, keep that session open throughout installation, and select the one-time CD/DVD media boot in the AMT tools. The next-boot activation option waits for the next boot; it does not restart the target.
 
 Check the image SHA-256 against its publisher's checksum. For an error such as “USB3 failed”, capture the exact text and boot stage, AMT/BIOS version, image filename, and any `mediaProtocol` activity entries. Those entries record the firmware error code, last SCSI opcode and bytes read. The message alone does not establish a USB 3 hardware defect. Remove device addresses and usernames before filing a public issue.
 
@@ -56,11 +68,11 @@ In GRUB, select the Ubuntu entry and press **e**. Add `pcie_port_pm=off` to the 
 
 Version 0.3.1 waits for the old KVM session to stop before opening its replacement, including color-depth changes. The teamserver also checks WebSocket PONG replies: a browser connection that stops answering is terminated and its redirections are released within approximately 30–60 seconds. Other healthy tabs are not disconnected. This also ends virtual media owned by the lost connection, so keep the browser connected during an ISO boot.
 
-After a network interruption, reconnect the workspace using the connection banner, then reopen KVM. If a session is still listed, open **Medien → Aktive Umleitungen** and disconnect the affected KVM entry before retrying. Users can end their own sessions; administrators can also end another user's session. Check who is using it first. AMT can also report a session held by another application, which AMT Studio cannot release through its own session list. These changes do not guarantee that firmware or network resets themselves disappear.
+After a network interruption, reconnect the workspace using the connection banner, then reopen KVM. If a session is still listed, open **Media → Aktive Umleitungen** and disconnect the affected KVM entry before retrying. Users can end their own sessions; administrators can also end another user's session. Check who is using it first. AMT can also report a session held by another application, which AMT Studio cannot release through its own session list. These changes do not guarantee that firmware or network resets themselves disappear.
 
 ## How do virtual media work?
 
-AMT images live in the teamserver's **Medien** library and are served read-only via storage redirection. JetKVM has its own **Medien** panel in the console: upload to its storage, select an existing file, or provide an HTTP/HTTPS URL. URL sources must support HTTP Range requests and be reachable from JetKVM. See the [official JetKVM media guide](https://jetkvm.com/docs/peripheral-devices/mount-drive).
+AMT images live in the teamserver's **Media** library and are served read-only via storage redirection. JetKVM has its own **Media** panel in the console: upload to its storage, select an existing file, or provide an HTTP/HTTPS URL. URL sources must support HTTP Range requests and be reachable from JetKVM. See the [official JetKVM media guide](https://jetkvm.com/docs/peripheral-devices/mount-drive).
 
 An upload does not mount the image or reboot the target. Choose CD/DVD for an ISO or Disk for an IMG, then explicitly connect it. Unmount before replacing or deleting a mounted file. A JetKVM mount persists after closing the console. Incomplete uploads can leave `.incomplete` files for explicit cleanup. Uploads are limited to 64 GiB and available storage; an HTTP request also has a 30-minute server timeout.
 

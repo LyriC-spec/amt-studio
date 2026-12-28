@@ -14,6 +14,20 @@ Nein. Hardware und Firmware müssen Intel AMT unterstützen, AMT muss bereits ei
 
 Zuerst **Tastatur & Maus aktivieren** wählen und in den entfernten Bildschirm klicken. Die Konsole startet im Ansichtsmodus. Die Tastaturauswahl muss zur Belegung auf dem Zielsystem passen; sie stellt dessen Betriebssystem nicht um. Bei AMT löst **Strg + Alt + Umschalt** die Eingabe. Beim Verlassen der Konsole werden gehaltene Tasten freigegeben.
 
+## Wie kann ich kleine Schrift im KVM besser lesen?
+
+Wähle in der Konsole **Einpassen**, **Originalgröße (1:1)** oder einen Zoom bis 200 %. Die Bildgröße lässt sich unabhängig von der Oberflächenskalierung einstellen. Ist das Bild größer als der sichtbare Bereich, kannst du es im Nur-Ansehen-Modus scrollen.
+
+Meldet Intel AMT **Pixelreduktion aktiv**, hat die Firmware bereits Bildpunkte weggelassen. Zoom vergrößert das empfangene Bild. Für schärfere Schrift kann eine niedrigere Ausgabeauflösung am Zielgerät helfen, etwa 1920 × 1080. Der Hinweis erscheint, wenn die Firmware den Status meldet.
+
+## Wie trenne ich eine belegte Konsole?
+
+Öffne **Geräte → Gerätedetails → Konsolensitzungen**. Dort kannst du auch eine eigene Sitzung in einem anderen Tab mit **Eigene Sitzung trennen** schließen. Eine Belegung durch ein anderes Konto wird ohne Kontonamen angezeigt. Eine Verbindung außerhalb von AMT Studio kann in der Liste fehlen.
+
+## Wie prüfe ich auf Updates?
+
+Wähle **Einstellungen → Auf Updates prüfen**. Der Teamserver fragt dann die öffentlichen GitHub-Releases ab und verlinkt, sobald verfügbar, das Docker-Archiv und die Prüfsumme für seine Architektur. Die Installation erfolgt über Docker wie in der [Update-Anleitung](../UPDATE.de.md) beschrieben.
+
 ## Wo ändere ich eine IP-Adresse?
 
 Unter **Geräte** den Host auswählen und in den Details **Bearbeiten** anklicken. Bei unverändertem Zugang kann das Kennwortfeld leer bleiben. Bei geänderter Adresse, geändertem Benutzernamen oder geändertem JetKVM-Protokoll/Port wird ein vorhandenes Kennwort erneut benötigt. Zertifikatsvertrauen und alter Status werden zurückgesetzt. Speichern trennt laufende Sitzungen dieses Geräts.

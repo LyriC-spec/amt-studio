@@ -1,5 +1,47 @@
 const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const crypto=require('node:crypto');const {Identity,Vault,can}=require('../server/identity.cjs');const {Store}=require('../electron/store.cjs');const {Controller}=require('../electron/controller.cjs');const {RfbPolicy}=require('../electron/rfb-policy.cjs');const {TeamClient,endpoint}=require('../electron/team-client.cjs');const {createServer}=require('../server/server.cjs');
 const temp=t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'amt-team-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir};const password='test-password-123456';
+
+test('A viewer can query AMT decimation without permission to send clipboard or input',()=>{
+  function viewer(){
+    const policy=new RfbPolicy(()=>false);
+    policy.accept(Buffer.concat([Buffer.from('RFB 003.008\n'),Buffer.of(1,1)]));
+    return policy;
+  }
+  const query=Buffer.concat([Buffer.of(6,0,0,0,0,0,0,12,0),Buffer.from('KvmExtCmd'),Buffer.of(0,1)]);
+  const policy=viewer();
+  assert.deepEqual(policy.accept(query.subarray(0,9)),[]);
+  assert.deepEqual(policy.accept(query.subarray(9)),[query]);
+  const other=Buffer.from(query);
+  other[other.length-1]=2;
+  assert.throws(()=>viewer().accept(other),/Leserechte/);
+  assert.throws(()=>viewer().accept(Buffer.concat([query,Buffer.of(5,1,0,0,0,0)])),/Leserechte/);
+});
+
+test('Device consoles hide other owners and only stop an authorized own session on that device',async t=>{
+  const directory=temp(t),store=new Store(directory,new Vault(directory)),controller=new Controller(store);
+  const group=controller.groups.save({name:'Test'});
+  for(const name of ['First','Second']){
+    store.save({host:'127.0.0.1',name,username:'admin',groupId:group.id,password});
+  }
+  const [first,second]=store.list();
+  const context={user:{id:'viewer',role:'member',grants:[{groupId:group.id,role:'viewer'}]}};
+  const add=(id,userId,deviceId,protocol)=>{
+    const session={close:()=>controller.sessions.delete(id)};
+    controller.sessions.set(id,{userId,deviceId,session,protocol,startedAt:'2026-01-01'});
+  };
+  add('own','viewer',first.id,'kvm');
+  add('elsewhere','viewer',second.id,'kvm');
+  assert.deepEqual(await controller.action(context,'consoleSessions',{id:first.id}),[
+    {id:'own',protocol:'kvm',own:true,startedAt:'2026-01-01'}
+  ]);
+  await assert.rejects(controller.action(context,'consoleSessionStop',{id:first.id,sessionId:'elsewhere'}),/nur deine eigene/);
+  assert.equal(await controller.action(context,'consoleSessionStop',{id:first.id,sessionId:'own'}),true);
+  add('foreign','other-account',first.id,'kvm');
+  add('serial','other-account',first.id,'sol');
+  assert.deepEqual(JSON.parse(JSON.stringify(await controller.action(context,'consoleSessions',{id:first.id}))),[{protocol:'kvm',own:false}]);
+  await assert.rejects(controller.action(context,'consoleSessionStop',{id:first.id,sessionId:'foreign'}),/nur deine eigene/);
+  assert.ok(controller.sessions.has('foreign'));
+});
 test('Vault encrypts and authenticates device secrets; public device records never include ciphertext',t=>{const dir=temp(t),vault=new Vault(dir),store=new Store(dir,vault);store.save({name:'Test',host:'127.0.0.1',username:'admin',password,remember:true});assert.equal(JSON.stringify(store.list()).includes(password),false);assert.equal(JSON.stringify(store.list()).includes('encryptedPassword'),false);const encrypted=vault.encryptString(password);assert.equal(vault.decryptString(encrypted),password);encrypted[30]^=1;assert.throws(()=>vault.decryptString(encrypted));assert.equal(new Vault(dir).decryptString(vault.encryptString(password)),password)});
 test('Setup runs once, password hashes are private, final administrator is protected',async t=>{const identity=new Identity(temp(t)),token=fs.readFileSync(identity.setupFile,'utf8');const results=await Promise.allSettled([identity.setup(token,'admin',password),identity.setup(token,'admin2',password)]);assert.equal(results.filter(x=>x.status==='fulfilled').length,1);const admin=identity.list()[0];assert.equal(admin.passwordHash,undefined);await assert.rejects(identity.save({...admin,enabled:false}),/Administrator/);assert.throws(()=>identity.remove(admin.id),/Administrator/);const login=await identity.login(admin.username,password);await identity.save({...admin,password:'another-password-123'});assert.throws(()=>identity.authenticate(login.token),/abgelaufen/);assert.equal(fs.readFileSync(identity.file,'utf8').includes(password),false)});
 test('Concurrent users cannot claim the same name and login failures are limited by source',async t=>{const identity=new Identity(temp(t));await identity.save({username:'admin',role:'admin',password});const result=await Promise.allSettled([identity.save({username:'same',password}),identity.save({username:'same',password})]);assert.equal(result.filter(x=>x.status==='fulfilled').length,1);for(let i=0;i<8;i++)await assert.rejects(identity.login('missing'+i,password,'source'));await assert.rejects(identity.login('admin',password,'source'),/Zu viele/)});
