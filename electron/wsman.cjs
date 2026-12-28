@@ -1,7 +1,7 @@
 const https = require('node:https');
 const { randomUUID } = require('node:crypto');
 const { XMLParser } = require('fast-xml-parser');
-const { connectTls } = require('./security.cjs');
+const { connectTls, codedError } = require('./security.cjs');
 const { authorization } = require('./digest.cjs');
 const NS = { a: 'http://schemas.xmlsoap.org/ws/2004/08/addressing', w: 'http://schemas.dmtf.org/wbem/wsman/1/wsman.xsd', s: 'http://www.w3.org/2003/05/soap-envelope', e: 'http://schemas.xmlsoap.org/ws/2004/09/enumeration' };
 const resource = name => `http://${name.startsWith('CIM_') ? 'schemas.dmtf.org/wbem/wscim/1/cim-schema/2' : 'intel.com/wbem/wscim/1/' + (name.startsWith('IPS_') ? 'ips' : 'amt') + '-schema/1'}/${name}`;
@@ -29,7 +29,7 @@ async function request(device, body, auth, agent) {
       res.on('error', error => { agent.destroy(); reject(error); });
       res.on('end', () => { resolve({ status: res.statusCode, challenge: res.headers['www-authenticate'], body: Buffer.concat(chunks).toString('utf8') }); });
     });
-    req.setTimeout(15000, () => req.destroy(new Error('Zeitüberschreitung beim AMT-Aufruf.')));
+    req.setTimeout(15000, () => req.destroy(codedError('Zeitüberschreitung beim AMT-Aufruf.','ETIMEDOUT')));
     req.on('error', error => { agent.destroy(); reject(error); }); req.end(body);
   });
 }
@@ -42,10 +42,10 @@ class Wsman {
     let response = await this.transport(this.device, payload, auth(), this.agent);
     if (response.status === 401) {
       this.challenge = response.challenge; this.nc = 0;
-      if (!this.challenge) throw new Error('AMT hat die Anmeldung ohne Digest-Anfrage abgelehnt.');
+      if (!this.challenge) throw codedError('AMT hat die Anmeldung ohne Digest-Anfrage abgelehnt.','AUTHENTICATION');
       response = await this.transport(this.device, payload, auth(), this.agent);
     }
-    if (response.status === 401) throw new Error('Anmeldung abgelehnt. Benutzername, Kennwort und AMT-Berechtigungen prüfen.');
+    if (response.status === 401) throw codedError('Anmeldung abgelehnt. Benutzername, Kennwort und AMT-Berechtigungen prüfen.','AUTHENTICATION');
     if (/<!DOCTYPE|<!ENTITY/i.test(response.body)) throw new Error('Unzulässige XML-Antwort.');
     const result = parser.parse(response.body);
     const fault = find(result, 'Fault');
@@ -70,11 +70,11 @@ class Wsman {
   async inspectData() {
     const general = (await this.enumerate('AMT_GeneralSettings'))[0] || {};
     const detail = {};
-    for (const name of ['CIM_AssociatedPowerManagementService','IPS_KVMRedirectionSettingData','CIM_SoftwareIdentity']) {
+    for (const name of ['CIM_AssociatedPowerManagementService','IPS_KVMRedirectionSettingData','CIM_KVMRedirectionSAP','CIM_SoftwareIdentity']) {
       try { detail[name] = await this.enumerate(name); for (const row of detail[name]) delete row.RFBPassword; } catch (error) { detail[name] = { error: error.message }; }
     }
     const firmware = Array.isArray(detail.CIM_SoftwareIdentity) ? detail.CIM_SoftwareIdentity.find(x => /AMT/i.test(x.InstanceID || x.ElementName || '')) : null;
-    return { hostName: general.HostName, powerState: detail.CIM_AssociatedPowerManagementService?.[0]?.PowerState || null, firmware: firmware?.VersionString || null, kvm: detail.IPS_KVMRedirectionSettingData?.[0] || null, detail, checkedAt: new Date().toISOString() };
+    return { hostName: general.HostName, powerState: detail.CIM_AssociatedPowerManagementService?.[0]?.PowerState || null, firmware: firmware?.VersionString || null, kvm: detail.IPS_KVMRedirectionSettingData?.[0] || null, kvmServiceState: detail.CIM_KVMRedirectionSAP?.[0]?.EnabledState || null, detail, checkedAt: new Date().toISOString() };
   }
   async power(action) {
     try { return await this.powerRequest(action); } finally { this.close(); }

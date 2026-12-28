@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3 — English and German interface, KVM picture sizing
+
+- Switch between English and German on the sign-in screen or under Settings.
+- Fit the Intel AMT or JetKVM picture to the viewport, view it at 1:1, or zoom to 125%, 150% or 200%.
+- Show whether supported Intel AMT firmware reports active pixel reduction.
+- See occupied KVM and SOL consoles per device and close your own sessions from device details.
+- Show a specific diagnosis for connection, credentials, certificate and KVM service issues when available.
+- Check for GitHub releases in settings and find Docker archives and checksums for AMD64 and ARM64.
+
 ## 0.3.2 — Luma console layout
 
 - Keep the KVM heading below Luma's navigation when entering the console view or closing the last session tab.

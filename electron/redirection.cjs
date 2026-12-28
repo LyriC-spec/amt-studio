@@ -1,7 +1,7 @@
 const { EventEmitter } = require('node:events');
 const { randomBytes } = require('node:crypto');
 const { hash } = require('./digest.cjs');
-const { connectTls } = require('./security.cjs');
+const { connectTls, codedError } = require('./security.cjs');
 
 function field(value) {
   const bytes = Buffer.from(value, 'utf8');
@@ -49,7 +49,9 @@ class Redirection extends EventEmitter {
       const b = this.buffer; let size;
       if (b[0] === 0x11 && this.stage === 'opening') {
         if (b.length < 4) return;
-        if (b[1] !== 0) throw new Error(b[1] === 2 ? 'KVM ist bereits durch eine andere Sitzung belegt.' : b[1] === 3 ? 'Das Gerät unterstützt KVM nicht oder KVM ist deaktiviert.' : `KVM-Start abgelehnt (${b[1]}).`);
+        if (b[1] === 2) throw codedError('KVM ist bereits belegt. AMT meldet keine Sitzungsdetails.','DEVICE_BUSY');
+        if (b[1] === 3) throw codedError('Das Gerät unterstützt diese Umleitung nicht oder der Dienst ist deaktiviert.','SERVICE_UNAVAILABLE');
+        if (b[1] !== 0) throw new Error(`Start der Umleitung abgelehnt (${b[1]}).`);
         if (b.length < 13) return;
         size = 13 + b[12]; if (b.length < size) return;
         this.stage = 'auth-methods'; this.write(authPacket(Buffer.alloc(0), 0));
@@ -80,7 +82,7 @@ class Redirection extends EventEmitter {
             this.stage = 'sol-settings'; const settings = this.serialHeader(0x20,24);
             [10000,100,0,10000,100,0].forEach((value,i)=>settings.writeUInt16LE(value,8+i*2)); this.write(settings);
           }
-        } else throw new Error('KVM-Anmeldung abgelehnt. Kennwort, KVM-Rechte und Zustimmungseinstellungen prüfen.');
+        } else throw codedError('Anmeldung zur Umleitung abgelehnt. Kennwort, Rechte und Zustimmungseinstellungen prüfen.','AUTHENTICATION');
       } else if (b[0] === 0x41 && this.stage === 'kvm-start') {
         if (b.length < 8) return;
         if (b[1] !== 0) throw new Error(`KVM-Freigabe abgelehnt (${b[1]}).`);

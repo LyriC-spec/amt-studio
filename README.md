@@ -2,13 +2,13 @@
 
 **Intel AMT and JetKVM, together in a self-hosted browser workspace.**
 
-[Deutsch](README.de.md) · [Docker installation](docs/INSTALL.md) · [Update guide (Deutsch)](UPDATE.md) · [FAQ](docs/FAQ.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Deutsch](README.de.md) · [Docker installation](docs/INSTALL.md) · [Update guide](UPDATE.md) · [FAQ](docs/FAQ.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-Manage devices, open remote consoles and share access with your team. AMT Studio runs as a Linux Docker container on **AMD64/x86-64 and ARM64**, with a browser on Windows, macOS or Linux. The interface currently uses **German labels**.
+Manage devices, open remote consoles and share access with your team. AMT Studio runs as a Linux Docker container on **AMD64/x86-64 and ARM64**, with a browser on Windows, macOS or Linux. Switch the interface between **English and German** on the sign-in page or in **Settings → Language**.
 
 ![AMT Studio in the Orbit dark design, showing fictional devices](docs/images/orbit-dark.png)
 
-> Early community release, version 0.3.2. Use on a trusted management network or VPN. Hardware support depends on device firmware and provisioning. This is an independent project, not affiliated with Intel or JetKVM.
+> Early community release, version 0.3.3. Use on a trusted management network or VPN. Hardware support depends on device firmware and provisioning. This is an independent project, not affiliated with Intel or JetKVM.
 
 ## What it does
 
@@ -24,7 +24,7 @@ Manage devices, open remote consoles and share access with your team. AMT Studio
 | Certificates and credentials | TLS certificate pinning, encrypted vault | HTTP or HTTPS, optional certificate pinning, encrypted vault |
 
 - Three different layouts: **Serein**, **Luma** and **Orbit**, each in light and dark mode.
-- Adjustable interface scale from 100% to 150%.
+- Adjustable interface scale from 100% to 150%, plus fit, 1:1, and zoom for KVM video.
 - Status checks at login and a configurable refresh interval.
 - Consoles start with keyboard and mouse disabled. Enable input explicitly.
 - Confirmation dialogs for power, media and other device changes.
@@ -62,19 +62,19 @@ For prebuilt image archives, see [container releases](docs/INSTALL.md#prebuilt-r
 
 ## First device
 
-1. Select **Gerät hinzufügen** → **Intel AMT / vPro** or **JetKVM**.
+1. Select **Add device** → **Intel AMT / vPro** or **JetKVM**.
 2. Enter its management address, group and credentials.
 3. For AMT or JetKVM HTTPS, verify and confirm the device certificate.
-4. Select **Prüfen**, then **KVM öffnen**. AMT also offers **SOL-Konsole öffnen**.
-5. Select a device and click **Bearbeiten** to change its name, address or credentials later.
+4. Select **Check**, then **Open KVM**. AMT also offers **Open SOL console**.
+5. Select a device and click **Edit** to change its name, address or credentials later.
 
-For JetKVM, **Medien** and **ATX** are inside its console toolbar. The main **Medien** navigation entry is the separate AMT library. Uploading an image does not automatically mount it. A JetKVM image remains mounted after the console closes.
+For JetKVM, **Media** and **ATX** are inside its console toolbar. The main **Media** navigation entry is the separate AMT library. Uploading an image does not automatically mount it. A JetKVM image remains mounted after the console closes.
 
 ## Limits to know
 
 - AMT must already be provisioned and permit the requested services. CIRA, Kerberos, provisioning and firmware updates are not included.
 - JetKVM uses direct browser-to-device WebRTC. A reachable teamserver alone is insufficient; the browser also needs a LAN/VPN path to the device. No TURN relay is provided.
-- JetKVM console access is administrator-only. Its “Nur ansehen” mode is a UI input lock, not a server-enforced read-only security boundary.
+- JetKVM console access is administrator-only. Its “View only” mode is a UI input lock, not a server-enforced read-only security boundary.
 - JetKVM audio, DC power, serial extensions and general device settings are not implemented. ATX requires the physical board and wiring.
 - No SSO, MFA or multi-writer cluster support. Run one server instance per data volume.
 - The vault key is stored with the server data. Encryption does not protect against an attacker who has both the data volume and its key.

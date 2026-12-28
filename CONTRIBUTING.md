@@ -19,7 +19,7 @@ On Linux CI, use `npx playwright install --with-deps chromium`. On Windows, the 
 
 The `electron/` directory contains shared AMT protocol and storage modules retained from the original desktop implementation. The public entry point is `server/server.cjs`; native desktop packaging is not part of this distribution.
 
-UI labels currently use German. Keep wording understandable and update both READMEs or FAQ pages when changing documented behavior. Regenerate synthetic screenshots with `npm run docs:screenshots` when relevant; never take documentation screenshots against personal or customer hardware.
+For new interface copy, use the German source text with `t()` and add a corresponding English entry in `src/locale/ui.en.json`. Use a tagged template for interpolated values so translations can reorder them. Add English translations for server messages in `src/locale/messages.en.json`. Update both READMEs or FAQ pages when changing documented behavior. Regenerate synthetic screenshots with `npm run docs:screenshots` when relevant; never take documentation screenshots against personal or customer hardware.
 
 ## Pull requests
 

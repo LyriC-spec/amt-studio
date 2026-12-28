@@ -32,6 +32,8 @@ class Store {
       hostName: text(info.hostName, 160), firmware: text(info.firmware, 80),
       powerState: text(info.powerState, 16),
       kvm: { EnabledByMEBx: ['true', 'false'].includes(info.kvm?.EnabledByMEBx) ? info.kvm.EnabledByMEBx : undefined },
+      kvmServiceState: text(info.kvmServiceState, 12),
+      decimationSupported: ['1','2','3'].includes(info.kvm?.InitialDecimationModeForLowRes),
       checkedAt: new Date().toISOString(),
     };
     this.persist();

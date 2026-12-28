@@ -1,8 +1,12 @@
+import {t,message} from './i18n.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, Keyboard, LockKeyhole, Maximize2, Monitor, MousePointer2, RefreshCw, Unplug } from 'lucide-react';
 import { AMTDesktop, DataProcessor } from '@device-management-toolkit/ui-toolkit/core';
 import {KvmKeyboard,keyPacket} from './kvm-keyboard.mjs';
 import {usePreferences,keyboardOptions} from './preferences.jsx';
+import {PictureSize,usePictureSize} from './kvm-view.jsx';
+import {decimationRequest,watchDecimation} from './amt-decimation.mjs';
+import {DeviceSessions} from './device-status.jsx';
 
 function toBytes(text) { return Uint8Array.from(text, char => char.charCodeAt(0)); }
 function binaryText(bytes) { let result = ''; for (let i = 0; i < bytes.length; i += 8192) result += String.fromCharCode(...bytes.subarray(i, i + 8192)); return result; }
@@ -19,6 +23,9 @@ export function Kvm({ session, active, onClose }) {
   const [size, setSize] = useState(null), [inputEnabled, setInputEnabled] = useState(false), [focused, setFocused] = useState(false);
   const [generation, setGeneration] = useState(0), [received, setReceived] = useState(0);
   const [colorDepth, setColorDepth] = useState(16);
+  const [decimation,setDecimation]=useState(null);
+  const [failureCode,setFailureCode]=useState('');
+  const picture=usePictureSize(size);
   const pointer = useRef({ x: 0, y: 0 }), pointerUsed = useRef(false);
   const inputAllowed = active && inputEnabled && status === 'connected';
   function releaseInput() {
@@ -33,10 +40,24 @@ export function Kvm({ session, active, onClose }) {
     const release = () => releaseInput(); window.addEventListener('blur', release);
     return () => window.removeEventListener('blur', release);
   }, [inputAllowed]);
+  useEffect(() => {
+    if (!inputAllowed) return;
+    const target = canvas.current;
+    function wheel(event) {
+      if (!event.deltaY) return;
+      event.preventDefault();
+      const {x,y}=pointer.current;
+      controller.current?.sendBytes(pointerPacket(x,y,event.deltaY<0?8:16));
+      controller.current?.sendBytes(pointerPacket(x,y,0));
+    }
+    target.addEventListener('wheel',wheel,{passive:false});
+    return () => target.removeEventListener('wheel',wheel);
+  }, [inputAllowed]);
   useEffect(()=>{releaseInput();setKeyboardHint('')},[keyboardLayout]);
   useEffect(() => {
-    const sessionId = crypto.randomUUID(); let disposed = false, handshake = '', bytesReceived = 0, updateTimer;
+    const sessionId = crypto.randomUUID(); let disposed = false, handshake = '', bytesReceived = 0, updateTimer, captureTimer, captureSupported=false, dimensions='';
     setStatus('connecting'); setError(''); setSize(null); setReceived(0); setInputEnabled(false);
+    setDecimation(null); setFailureCode('');
     const desktop = new AMTDesktop(canvas.current.getContext('2d'));
     desktop.bpp = colorDepth / 8; desktop.useZRLE = true;
     const comm = { send: text => {
@@ -46,8 +67,21 @@ export function Kvm({ session, active, onClose }) {
     const processor = new DataProcessor(comm, desktop);
     const sendBytes = bytes => window.amt.sendKvm(sessionId, bytes);
     desktop.onSend = comm.send;
-    desktop.onStateChange = state => { if (state === 3 && !disposed) setStatus('connected'); };
-    desktop.updateScreenDimensions = (width, height) => { if (!disposed) setSize({ width, height }); };
+    const canReadCapture=watchDecimation(processor,value=>{if(!disposed)setDecimation(value)});
+    function queryCapture() {
+      if(disposed||!captureSupported||!canReadCapture||desktop.state<4)return;
+      clearTimeout(captureTimer);
+      setDecimation(null);
+      captureTimer=setTimeout(()=>{if(!disposed)sendBytes(decimationRequest)},150);
+    }
+    desktop.onStateChange = state => { if (state === 3 && !disposed) {setStatus('connected');queryCapture();} };
+    desktop.updateScreenDimensions = (width, height) => {
+      if (!disposed && dimensions!==`${width}x${height}`) {
+        dimensions=`${width}x${height}`;
+        setSize({ width, height });
+        queryCapture();
+      }
+    };
     desktop.onScreenSizeChange = desktop.updateScreenDimensions;
     desktop.onScreenResize = desktop.updateScreenDimensions;
     desktop.onKvmData = () => {};
@@ -62,14 +96,14 @@ export function Kvm({ session, active, onClose }) {
         const state = desktop.state;
         let needed = state === 0 ? 12 : state === 1 ? (handshake.length ? 1 + handshake.charCodeAt(0) : 1) : state === 2 ? 4 : 24;
         if (handshake.length < needed) return;
-        if (state === 0 && !/^RFB \d{3}\.\d{3}\n/.test(handshake.slice(0, 12))) throw new Error('Das Gerät sendet keine gültige RFB-Begrüßung.');
-        if (state === 1 && !handshake.slice(1, needed).includes('\x01')) throw new Error('RFB bietet nach AMT-Anmeldung keinen unterstützten Sicherheitsmodus.');
+        if (state === 0 && !/^RFB \d{3}\.\d{3}\n/.test(handshake.slice(0, 12))) throw new Error(t("Das Gerät sendet keine gültige RFB-Begrüßung."));
+        if (state === 1 && !handshake.slice(1, needed).includes('\x01')) throw new Error(t("RFB bietet nach AMT-Anmeldung keinen unterstützten Sicherheitsmodus."));
         if (state === 3) {
           const nameLength = ((handshake.charCodeAt(20) << 24) >>> 0) + (handshake.charCodeAt(21) << 16) + (handshake.charCodeAt(22) << 8) + handshake.charCodeAt(23);
-          if (nameLength > 4096) throw new Error('Ungültiger RFB-Servername.');
+          if (nameLength > 4096) throw new Error(t("Ungültiger RFB-Servername."));
           needed = 24 + nameLength; if (handshake.length < needed) return;
           const width = handshake.charCodeAt(0) * 256 + handshake.charCodeAt(1), height = handshake.charCodeAt(2) * 256 + handshake.charCodeAt(3);
-          if (!width || !height || width > 8192 || height > 8192 || width * height > 16777216) throw new Error('Nicht unterstützte KVM-Auflösung.');
+          if (!width || !height || width > 8192 || height > 8192 || width * height > 16777216) throw new Error(t("Nicht unterstützte KVM-Auflösung."));
         }
         processor.processData(handshake.slice(0, needed)); handshake = handshake.slice(needed);
       }
@@ -81,7 +115,7 @@ export function Kvm({ session, active, onClose }) {
       else if (event.type === 'data') {
         try { bytesReceived += event.data.length; receive(binaryText(event.data)); }
         catch (error) { setError(error.message); setStatus('error'); void window.amt.stopKvm(sessionId); }
-      } else if (event.type === 'error') { setError(event.message); setStatus('error'); }
+      } else if (event.type === 'error') { setError(event.message); setFailureCode(event.code); setStatus('error'); }
       else if (event.type === 'closed') setStatus(old => old === 'error' ? old : 'closed');
     });
     updateTimer = setInterval(() => { if (!disposed) setReceived(bytesReceived); }, 1000);
@@ -89,18 +123,23 @@ export function Kvm({ session, active, onClose }) {
     // A slow start may also finish after unmount; its cleanup must run afterwards.
     const started = pendingStop.current.then(result => {
       if (disposed) return;
-      if (result?.ok === false) throw new Error(result.error || 'Die vorherige Sitzung konnte nicht beendet werden.');
+      if (result?.ok === false) throw new Error(result.error || t("Die vorherige Sitzung konnte nicht beendet werden."));
       return window.amt.startKvm(session.device.id, sessionId);
-    }).then(result => { if (result && !result.ok && !disposed) { setError(result.error); setStatus('error'); } })
+    }).then(result => {
+      if(!result||disposed)return;
+      if(!result.ok){setError(result.error);setFailureCode(result.code);setStatus('error');return}
+      captureSupported=result.data?.decimationSupported===true;
+      queryCapture();
+    })
       .catch(error => { if (!disposed) { setError(error.message); setStatus('error'); } });
-    return () => { releaseInput(); disposed = true; unsubscribe(); clearInterval(updateTimer); pendingStop.current = started.then(() => window.amt.stopKvm(sessionId)).catch(error => ({ok:false,error:error.message})); controller.current = null; };
+    return () => { releaseInput(); disposed = true; unsubscribe(); clearInterval(updateTimer); clearTimeout(captureTimer); pendingStop.current = started.then(() => window.amt.stopKvm(sessionId)).catch(error => ({ok:false,error:error.message})); controller.current = null; };
   }, [session.id, generation, colorDepth]);
   function onKey(e, down) {
     if (!inputAllowed) return;
     if (e.ctrlKey && e.altKey && e.shiftKey) { e.preventDefault(); releaseInput(); setInputEnabled(false); canvas.current.blur(); return; }
     e.preventDefault(); e.stopPropagation();
     if(keyboard.current.handle(e,down,keyboardLayout))setKeyboardHint('');
-    else if(down)setKeyboardHint('Diese Taste ist in der gewählten Belegung nicht verfügbar. Bei Bedarf „Tastenpositionen unverändert“ wählen.');
+    else if(down)setKeyboardHint(t("Diese Taste ist in der gewählten Belegung nicht verfügbar. Bei Bedarf „Tastenpositionen unverändert“ wählen."));
   }
   function onPointer(e) {
     if (!inputAllowed) return;
@@ -116,24 +155,29 @@ export function Kvm({ session, active, onClose }) {
     for (const code of [0xffe3, 0xffe9, 0xffff]) controller.current.sendBytes(keyPacket(code, true));
     for (const code of [0xffff, 0xffe9, 0xffe3]) controller.current.sendBytes(keyPacket(code, false));
   }
-  const labels = { connecting: 'AMT-Verbindung wird aufgebaut …', negotiating: 'Bildübertragung wird gestartet …', connected: 'Verbunden', error: 'Verbindung fehlgeschlagen', closed: 'Sitzung beendet' };
-  const inputHint = inputEnabled ? 'Strg + Alt + Umschalt löst die Eingabe.' : session.device.permissions&&!session.device.permissions.includes('control') ? 'Nur ansehen: Dein Konto hat keine Steuerungsrechte.' : 'Nur ansehen. Hier klicken, um Tastatur und Maus freizugeben.';
+  const labels = { connecting: t("AMT-Verbindung wird aufgebaut …"), negotiating: t("Bildübertragung wird gestartet …"), connected: t("Verbunden"), error: t("Verbindung fehlgeschlagen"), closed: t("Sitzung beendet") };
+  const inputHint = inputEnabled ? t("Strg + Alt + Umschalt löst die Eingabe.") : session.device.permissions&&!session.device.permissions.includes('control') ? t("Nur ansehen: Dein Konto hat keine Steuerungsrechte.") : t("Nur ansehen. Hier klicken, um Tastatur und Maus freizugeben.");
   return <section className="kvm-panel amt-panel" style={{ display: active ? 'flex' : 'none' }} ref={surface}>
     <div className="kvm-toolbar compact-toolbar"><div className="console-identity"><span className={`tiny-dot ${status === 'connected' ? 'green' : ''}`} /><strong>{session.device.host}</strong><span className="kvm-status-text">{labels[status]}</span></div><div className="console-controls">
-      <select className="quality-select" aria-label="Farbtiefe" title="Bildqualität: Ein Wechsel der Farbtiefe verbindet die Sitzung neu." value={colorDepth} onChange={e => setColorDepth(Number(e.target.value))}><option value={16}>16 Bit · Farbe</option><option value={8}>8 Bit · Sparsam</option></select>
-      <label className="keyboard-select" title="Tastaturbelegung des Zielgeräts"><Keyboard size={15}/><select aria-label="KVM-Tastaturbelegung" value={keyboardLayout} onChange={e=>setKeyboardLayout(e.target.value)}>{keyboardOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-      <button className={inputEnabled ? 'input-enabled' : ''} title={inputHint} onClick={() => { releaseInput(); setInputEnabled(!inputEnabled); }} disabled={status !== 'connected'||(session.device.permissions&&!session.device.permissions.includes('control'))}>{inputEnabled ? <MousePointer2 size={16} /> : <Eye size={16} />}{inputEnabled ? 'Steuerung beenden' : 'Tastatur & Maus aktivieren'}</button><button title="Strg + Alt + Entf senden" onClick={specialKeys} disabled={!inputAllowed}><Keyboard size={16} /><span>Strg Alt Entf</span></button><button title="Bild neu anfordern" onClick={() => controller.current?.refresh()} disabled={status !== 'connected'}><RefreshCw size={16} /></button><button title="Vollbild" onClick={() => document.fullscreenElement ? document.exitFullscreen() : surface.current.requestFullscreen()}><Maximize2 size={17} /></button><button title="Verbindung trennen" onClick={onClose}><Unplug size={17} /></button>
+      <PictureSize value={picture.mode} onChange={picture.changeMode} disabled={status!=='connected'||!size} />
+      <select className="quality-select" aria-label={t("Farbtiefe")} title={t("Bildqualität: Ein Wechsel der Farbtiefe verbindet die Sitzung neu.")} value={colorDepth} onChange={e => setColorDepth(Number(e.target.value))}><option value={16}>{t("16 Bit · Farbe")}</option><option value={8}>{t("8 Bit · Sparsam")}</option></select>
+      <label className="keyboard-select" title={t("Tastaturbelegung des Zielgeräts")}><Keyboard size={15}/><select aria-label={t("KVM-Tastaturbelegung")} value={keyboardLayout} onChange={e=>setKeyboardLayout(e.target.value)}>{keyboardOptions.map(([value,label])=><option key={value} value={value}>{t(label)}</option>)}</select></label>
+      <button className={inputEnabled ? 'input-enabled' : ''} title={inputHint} onClick={() => { releaseInput(); setInputEnabled(!inputEnabled); }} disabled={status !== 'connected'||(session.device.permissions&&!session.device.permissions.includes('control'))}>{inputEnabled ? <MousePointer2 size={16} /> : <Eye size={16} />}{inputEnabled ? t("Steuerung beenden") : t("Tastatur & Maus aktivieren")}</button><button title={t("Strg + Alt + Entf senden")} onClick={specialKeys} disabled={!inputAllowed}><Keyboard size={16} /><span>{t("Strg Alt Entf")}</span></button><button title={t("Bild neu anfordern")} onClick={() => controller.current?.refresh()} disabled={status !== 'connected'}><RefreshCw size={16} /></button><button title={t("Vollbild")} onClick={() => document.fullscreenElement ? document.exitFullscreen() : surface.current.requestFullscreen()}><Maximize2 size={17} /></button><button title={t("Verbindung trennen")} onClick={onClose}><Unplug size={17} /></button>
     </div></div>
-    {keyboardHint&&<div className="kvm-input-hint" role="status">{keyboardHint}</div>}<div className={`kvm-surface ${inputAllowed ? 'input-ready' : ''}`}>
-      <canvas ref={canvas} tabIndex={inputAllowed ? 0 : -1} aria-label={`Remote-Bildschirm ${session.device.name}`} width={1280} height={720} style={{ visibility: status === 'connected' ? 'visible' : 'hidden' }} onKeyDown={e => onKey(e, true)} onKeyUp={e => onKey(e, false)} onPointerDown={onPointer} onPointerUp={onPointer} onPointerMove={onPointer} onPointerCancel={releaseInput} onContextMenu={e => e.preventDefault()} onFocus={() => setFocused(true)} onBlur={releaseInput} onWheel={e => { if (!inputAllowed) return; const { x, y } = pointer.current; controller.current.sendBytes(pointerPacket(x, y, e.deltaY < 0 ? 8 : 16)); controller.current.sendBytes(pointerPacket(x, y, 0)); }} />
-      {status !== 'connected' && <div className="kvm-overlay"><Monitor size={38} /><h2>{labels[status]}</h2><p>{error || (status === 'closed' ? 'Du kannst die Verbindung erneut öffnen.' : 'Authentifizierung und Bildübertragung über Intel AMT.')}</p>{['error','closed'].includes(status) && <button className="button primary" onClick={() => setGeneration(g => g + 1)}><RefreshCw size={16} />Erneut verbinden</button>}</div>}
+    {active&&status==='error'&&['SESSION_BUSY','DEVICE_BUSY'].includes(failureCode)&&<DeviceSessions device={session.device} protocol="kvm"/>}
+    {keyboardHint&&<div className="kvm-input-hint" role="status">{message(keyboardHint)}</div>}<div className={`kvm-surface kvm-picture-surface ${inputAllowed ? 'input-ready' : ''}`}>
+      <div className="kvm-picture-viewport" ref={picture.viewport} tabIndex={0} aria-label={t("KVM-Bildbereich")}>
+        <div className="kvm-picture-frame" style={picture.style}><canvas ref={canvas} tabIndex={inputAllowed ? 0 : -1} aria-label={t`Remote-Bildschirm ${session.device.name}`} width={1280} height={720} style={{ visibility: status === 'connected' ? 'visible' : 'hidden' }} onKeyDown={e => onKey(e, true)} onKeyUp={e => onKey(e, false)} onPointerDown={onPointer} onPointerUp={onPointer} onPointerMove={onPointer} onPointerCancel={releaseInput} onContextMenu={e => e.preventDefault()} onFocus={() => setFocused(true)} onBlur={releaseInput} /></div>
+      </div>
+      {status !== 'connected' && <div className="kvm-overlay"><Monitor size={38} /><h2>{labels[status]}</h2><p>{message(error) || (status === 'closed' ? t("Du kannst die Verbindung erneut öffnen.") : t("Authentifizierung und Bildübertragung über Intel AMT."))}</p>{['error','closed'].includes(status) && <button className="button primary" onClick={() => setGeneration(g => g + 1)}><RefreshCw size={16} />{t("Erneut verbinden")}</button>}</div>}
     </div>
     <div className="kvm-footer">
       <span><LockKeyhole size={13} />TLS · AMT Redirection</span>
       <span className="kvm-footer-details">
-        <span>{size ? `${size.width} × ${size.height}` : 'Auflösung wird ermittelt'}</span>
-        <span>{(received / 1024).toFixed(0)} KB empfangen</span>
-        <span>{inputEnabled ? focused ? 'Tastatur am Remote-Gerät' : 'Zum Steuern ins Bild klicken' : 'Eingabe gesperrt · Nur ansehen'}</span>
+        <span>{size ? `${size.width} × ${size.height}` : t("Auflösung wird ermittelt")}</span>
+        <span>{(received / 1024).toFixed(0)}{t(" KB empfangen")}</span>
+        {status==='connected'&&decimation?.mode>0&&<span className={decimation.active?'kvm-reduction-active':''}>{decimation.active?t("Pixelreduktion aktiv · AMT überträgt weniger Bildpunkte"):t("Pixelreduktion inaktiv")}</span>}
+        <span>{inputEnabled ? focused ? t("Tastatur am Remote-Gerät") : t("Zum Steuern ins Bild klicken") : t("Eingabe gesperrt · Nur ansehen")}</span>
       </span>
     </div>
   </section>;

@@ -25,12 +25,13 @@ function validateDevice(input) {
   };
 }
 function normalizeFingerprint(value) { return String(value || '').replace(/:/g, '').toLowerCase(); }
+const codedError=(message,code)=>Object.assign(new Error(message),{code});
 function checkPin(cert, expected) {
   const actual = normalizeFingerprint(cert.fingerprint256);
   const pin = normalizeFingerprint(expected);
-  if (!/^[a-f0-9]{64}$/.test(pin) || actual !== pin) throw new Error('Das Zertifikat stimmt nicht mit dem gespeicherten SHA-256-Fingerabdruck überein. Verbindung abgebrochen.');
+  if (!/^[a-f0-9]{64}$/.test(pin) || actual !== pin) throw codedError('Das Zertifikat stimmt nicht mit dem gespeicherten SHA-256-Fingerabdruck überein. Verbindung abgebrochen.','CERTIFICATE');
   const now = Date.now();
-  if (!Number.isFinite(Date.parse(cert.valid_from)) || !Number.isFinite(Date.parse(cert.valid_to)) || now < Date.parse(cert.valid_from) || now > Date.parse(cert.valid_to)) throw new Error('Das AMT-Zertifikat ist noch nicht oder nicht mehr gültig.');
+  if (!Number.isFinite(Date.parse(cert.valid_from)) || !Number.isFinite(Date.parse(cert.valid_to)) || now < Date.parse(cert.valid_from) || now > Date.parse(cert.valid_to)) throw codedError('Das Gerätezertifikat ist noch nicht oder nicht mehr gültig.','CERTIFICATE');
 }
 function tlsOptions(device, port) {
   return { host: device.host, port, servername: net.isIP(device.host) ? undefined : device.host, minVersion: 'TLSv1.2', rejectUnauthorized: !device.fingerprint, secureOptions: crypto.constants.SSL_OP_NO_RENEGOTIATION | (device.legacyConnect ? crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT : 0) };
@@ -39,7 +40,7 @@ function connectTls(device, port) {
   return new Promise((resolve, reject) => {
     const socket = tls.connect(tlsOptions(device, port));
     socket.disableRenegotiation();
-    const timer = setTimeout(() => socket.destroy(new Error('Zeitüberschreitung: AMT antwortet nicht.')), 10000);
+    const timer = setTimeout(() => socket.destroy(codedError('Zeitüberschreitung: AMT antwortet nicht.','ETIMEDOUT')), 10000);
     socket.once('error', error => { clearTimeout(timer); reject(error); });
     socket.once('secureConnect', () => {
       clearTimeout(timer);
@@ -68,8 +69,8 @@ function friendlyError(error) {
   const code = error.code || '';
   if (code === 'ERR_SSL_UNSAFE_LEGACY_RENEGOTIATION_DISABLED') return { message: 'Die AMT-Firmware benötigt den TLS-Kompatibilitätsmodus. Aktiviere ihn für dieses Gerät in den Verbindungsdetails.', code: 'LEGACY_TLS' };
   if (['DEPTH_ZERO_SELF_SIGNED_CERT','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','CERT_HAS_EXPIRED','ERR_TLS_CERT_ALTNAME_INVALID'].includes(code)) return { message: 'AMT-Zertifikat konnte nicht bestätigt werden. Prüfe das Zertifikat in den Gerätedetails.', code: 'CERTIFICATE' };
-  if (code === 'ECONNREFUSED') return { message: 'AMT-TLS-Port lehnt die Verbindung ab. Prüfe AMT-Aktivierung, TLS und Netzwerkanschluss.', code };
-  if (['ENOTFOUND','EHOSTUNREACH','ENETUNREACH','ETIMEDOUT'].includes(code)) return { message: 'Gerät nicht erreichbar. Prüfe Adresse, Netzwerk oder VPN.', code };
+  if (code === 'ECONNREFUSED') return { message: 'Prüfe die Adresse, den Port und ob der Dienst am Gerät aktiviert ist.', code };
+  if (['ENOTFOUND','EAI_AGAIN','EHOSTUNREACH','ENETUNREACH','ETIMEDOUT'].includes(code)) return { message: 'Prüfe die Geräteadresse und die Verbindung über LAN oder VPN.', code };
   return { message: error.message || 'Verbindung fehlgeschlagen.', code };
 }
-module.exports = { validateDevice, checkPin, connectTls, tlsOptions, inspectCertificate, friendlyError };
+module.exports = { validateDevice, checkPin, connectTls, tlsOptions, inspectCertificate, friendlyError, codedError };
