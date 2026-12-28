@@ -33,5 +33,8 @@
 .language-settings .language-select {margin:8px 0}
 @media (max-width:480px) {
   .login-tools .language-select>svg {display:none}
+  .login-top .brand small {display:none}
+  .login-top .brand {gap:7px}
+  .login-top .brand>span {font-size:20px}
   .login-tools {gap:6px}
 }

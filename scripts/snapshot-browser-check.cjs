@@ -5,11 +5,14 @@ const root=path.join(__dirname,'..'),directory=fs.mkdtempSync(path.join(os.tmpdi
  const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:1512,height:1020}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  async function login(){await page.getByLabel('Benutzername',{exact:true}).fill('snapshotadmin');await page.getByLabel('Kennwort',{exact:true}).fill('snapshot-test-password');await page.getByRole('button',{name:'Workspace öffnen',exact:true}).click();await page.locator('.device-row').first().waitFor()}
  async function cached(){await page.locator('.device-row .badge.cached').waitFor();assert.equal(await page.locator('.device-row .badge.online').count(),0);await page.getByText('Zertifikat gespeichert',{exact:true}).waitFor();await page.getByText('Intel AMT 19.0.5',{exact:true}).waitFor();await page.getByText('saved-host',{exact:true}).waitFor();assert.match(await page.locator('.snapshot-note').textContent(),/Gespeicherter Stand vom/)}
- try{await page.goto(`http://127.0.0.1:${address.port}`);
+ try{await page.setViewportSize({width:390,height:820});
+  await page.goto(`http://127.0.0.1:${address.port}`);
   await page.getByLabel('Sprache',{exact:true}).selectOption('en');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang','en');
   await expect(page.getByRole('heading',{name:'Welcome back.'})).toBeVisible();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.setViewportSize({width:1512,height:1020});
   await page.getByLabel('Username',{exact:true}).fill('snapshotadmin');
   await page.getByLabel('Password',{exact:true}).fill('bad-test-password');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
